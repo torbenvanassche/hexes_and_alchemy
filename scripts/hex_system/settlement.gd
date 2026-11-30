@@ -270,6 +270,16 @@ func has_boundary_between(grid: HexGrid, a: HexBase, b: HexBase) -> bool:
 		return false
 	return _get_settlement_boundary_edges(grid).has(_get_boundary_edge_key(a.cube_id, b.cube_id))
 
+func find_exit_towards(grid: HexGrid, from: HexBase, destination: HexBase) -> Node3D:
+	if not contains_hex(grid, from):
+		return null
+	var path := grid.pathfinder.get_hex_path(from.cube_id, destination.cube_id)
+	for index in range(1, path.size()):
+		var gate := _get_entrance_between(grid, path[index - 1].cube_id, path[index].cube_id)
+		if gate != null:
+			return gate
+	return null
+
 func get_service(type_name: StringName) -> Interaction:
 	var services: Array[Interaction] = get_services(type_name)
 	return services[0] if not services.is_empty() else null

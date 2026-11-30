@@ -85,6 +85,21 @@ theme_override_constants/separation = 8
 layout_mode = 2
 autowrap_mode = 3
 
+[node name="Waiting" type="VBoxContainer" parent="DetailsPanel/Content"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Reason" type="Label" parent="DetailsPanel/Content/Waiting"]
+layout_mode = 2
+theme_type_variation = &"StatusWarningLabel"
+autowrap_mode = 3
+
+[node name="NextStep" type="Label" parent="DetailsPanel/Content/Waiting"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
 [node name="Facts" type="HBoxContainer" parent="DetailsPanel/Content"]
 layout_mode = 2
 theme_override_constants/separation = 18
@@ -102,6 +117,52 @@ theme_type_variation = &"MutedLabel"
 [node name="Risk" type="Label" parent="DetailsPanel/Content/Facts"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
+
+[node name="PayControls" type="HFlowContainer" parent="DetailsPanel/Content"]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 4
+
+[node name="Offer" type="HBoxContainer" parent="DetailsPanel/Content/PayControls"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="DetailsPanel/Content/PayControls/Offer"]
+layout_mode = 2
+text = "COMMISSION_PAY_TOTAL"
+
+[node name="Total" type="SpinBox" parent="DetailsPanel/Content/PayControls/Offer"]
+custom_minimum_size = Vector2(90, 32)
+layout_mode = 2
+step = 1.0
+rounded = true
+
+[node name="Cost" type="Label" parent="DetailsPanel/Content/PayControls"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"MutedLabel"
+
+[node name="RaisePay" type="Button" parent="DetailsPanel/Content/PayControls"]
+layout_mode = 2
+size_flags_vertical = 4
+disabled = true
+theme_type_variation = &"PrimaryButton"
+text = "COMMISSION_PAY_RAISE"
+
+[node name="PayFeedback" type="Label" parent="DetailsPanel/Content"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"StatusMutedLabel"
+autowrap_mode = 3
+
+[node name="Withdraw" type="Button" parent="DetailsPanel/Content"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+theme_type_variation = &"SmallButton"
+text = "QUEST_COMMISSION_WITHDRAW"
+tooltip_text = "QUEST_COMMISSION_WITHDRAW_HINT"
 
 [node name="Rule" type="HSeparator" parent="."]
 layout_mode = 2

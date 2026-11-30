@@ -91,6 +91,16 @@ func _ready() -> void:
 	ground_hex_mesh = find_child("hex_*", true) as MeshInstance3D;
 	set_explored(false)
 
+static func is_location_mapped(location: Node3D) -> bool:
+	if not is_instance_valid(location) or not location.is_inside_tree():
+		return false
+	var node: Node = location
+	while node != null:
+		if node is HexBase:
+			return node.is_explored
+		node = node.get_parent()
+	return true
+
 func set_explored(b: bool) -> void:
 	if ground_hex_mesh == null:
 		return

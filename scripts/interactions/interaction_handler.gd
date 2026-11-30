@@ -41,8 +41,8 @@ func toggle_collision(b: bool) -> void:
 	
 func on_interact() -> void:
 	if can_interact():
-		if Manager.instance != null and Manager.instance.campaign != null and Manager.instance.campaign.destination == self:
-			Manager.instance.campaign.clear_destination()
+		if Manager.instance != null and Manager.instance.campaign != null:
+			Manager.instance.campaign.arrive_at(self)
 		interact();
 
 func on_npc_triggered(_npc: NPC) -> void:

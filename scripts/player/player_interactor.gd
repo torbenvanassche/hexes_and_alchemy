@@ -9,11 +9,15 @@ signal hex_picked(hex: HexBase)
 func _ready() -> void:
 	area_entered.connect(add_trigger)
 	area_exited.connect(remove_trigger)
+	if is_instance_valid(Manager.instance):
+		Manager.instance.campaign.destination_changed.connect(_refresh_interaction_prompt)
 
 func has_trigger() -> bool:
 	return current_triggers.size() != 0
 
 func _refresh_interaction_prompt() -> void:
+	if not is_inside_tree() or not is_instance_valid(Manager.instance):
+		return
 	var prompt_target := _get_closest_trigger(true)
 	Manager.instance.interaction_prompt.set_target(prompt_target)
 
@@ -34,12 +38,15 @@ func _get_closest_trigger(prompt_only: bool) -> Interaction:
 	var closest_trigger: Interaction = null
 	var closest_distance := INF
 	var origin := _get_interaction_origin()
+	var marked := Manager.instance.campaign.destination if is_instance_valid(Manager.instance) else null
 
 	for trigger: Interaction in current_triggers:
-		if not is_instance_valid(trigger):
+		if not HexBase.is_location_mapped(trigger):
 			continue
 		if not trigger.can_interact() or (prompt_only and not trigger.show_interaction_prompt):
 			continue
+		if trigger == marked:
+			return trigger
 
 		var target_position := trigger.global_position
 		if is_instance_valid(trigger.prompt_anchor):
@@ -67,7 +74,10 @@ func pick_hex_from_mouse() -> HexBase:
 func peek_hex_from_mouse() -> HexBase:
 	return _get_hex_from_mouse(false)
 
-func _get_hex_from_mouse(update_selection: bool) -> HexBase:
+func peek_hex_at_screen_position(point: Vector2) -> HexBase:
+	return _get_hex_from_mouse(false, point)
+
+func _get_hex_from_mouse(update_selection: bool, point := Vector2.INF) -> HexBase:
 	var grid := SceneManager.get_active_scene().node as HexGrid
 	if grid == null:
 		return null
@@ -77,8 +87,8 @@ func _get_hex_from_mouse(update_selection: bool) -> HexBase:
 		return null
 	
 	var camera := camera_controller.camera
-	var mouse_position := get_viewport().get_mouse_position()
-	if InputManager.is_device(InputManager.InputDevice.CONTROLLER):
+	var mouse_position := point if point.is_finite() else get_viewport().get_mouse_position()
+	if not point.is_finite() and InputManager.is_device(InputManager.InputDevice.CONTROLLER):
 		mouse_position = get_viewport().get_visible_rect().get_center()
 	var ray_origin := camera.project_ray_origin(mouse_position)
 	var ray_direction := camera.project_ray_normal(mouse_position)

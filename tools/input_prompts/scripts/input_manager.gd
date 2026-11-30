@@ -35,6 +35,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	controller_ui = preload("res://tools/input_prompts/scenes/controller_ui.tscn").instantiate()
 	add_child(controller_ui)
+	get_viewport().gui_focus_changed.connect(_remember_controller_focus)
 	for action: String in ["ui_up", "ui_down", "ui_left", "ui_right"]:
 		InputMap.action_set_deadzone(action, 0.3)
 	Input.joy_connection_changed.connect(_controller_connection_changed)
@@ -48,17 +49,29 @@ func _controller_connection_changed(device: int, connected: bool) -> void:
 # Keep focus in the foremost screen, including after tabs rebuild their contents.
 func _process(_delta: float) -> void:
 	if current_input_device != InputDevice.CONTROLLER or is_remapping:
+		_controller_root_id = 0
+		_focused_control_id = 0
 		return
 	var root: Node = controller_ui.active_root()
-	if root == null: return
+	if root == null:
+		_controller_root_id = 0
+		_focused_control_id = 0
+		return
 	var owner := get_viewport().gui_get_focus_owner()
 	# Popup menus manage their own focus outside their owning screen's subtree.
 	if owner != null and owner.get_window() != get_viewport().get_window(): return
-	if owner == null or owner.is_queued_for_deletion() or not owner.is_visible_in_tree() or (owner is BaseButton and owner.disabled) or not (root == owner or root.is_ancestor_of(owner)):
+	var entering := _controller_root_id != root.get_instance_id()
+	_controller_root_id = root.get_instance_id()
+	var valid_focus: bool = controller_ui.can_focus_in(root, owner)
+	if entering or not valid_focus:
 		var target: Control = controller_ui.restore_focus(root)
-		if target == null: target = _first_focusable(root)
-		if target != null: target.grab_focus()
+		if target == null and not valid_focus:
+			target = _first_focusable(root)
+		if target != null and target != owner:
+			target.grab_focus()
 	owner = get_viewport().gui_get_focus_owner()
+	if entering and controller_ui.can_focus_in(root, owner):
+		controller_ui.remember_focus(root, owner)
 	if owner != null and owner.get_instance_id() != _focused_control_id:
 		_focused_control_id = owner.get_instance_id()
 		var parent := owner.get_parent()
@@ -66,6 +79,13 @@ func _process(_delta: float) -> void:
 			if parent is ScrollContainer:
 				parent.ensure_control_visible(owner)
 			parent = parent.get_parent()
+
+func _remember_controller_focus(owner: Control) -> void:
+	if current_input_device != InputDevice.CONTROLLER or is_remapping:
+		return
+	var root: Node = controller_ui.active_root()
+	if root != null and controller_ui.can_focus_in(root, owner):
+		controller_ui.remember_focus(root, owner)
 
 func _first_focusable(node: Node) -> Control:
 	if node.is_queued_for_deletion(): return null
@@ -88,6 +108,7 @@ enum InputDevice {
 }
 
 var current_input_device := InputDevice.KEYBOARD_MOUSE;
+var _controller_root_id := 0
 var _focused_control_id := 0
 var controller_device := -1
 var controller_ui: CanvasLayer
@@ -255,7 +276,7 @@ func controller_family() -> String:
 
 func describe_event(event: InputEvent) -> String:
 	if event == null: return "—"
-	if event is InputEventKey: return event.as_text().trim_suffix(" (Physical)")
+	if event is InputEventKey: return event.as_text().trim_suffix(" (Physical)").trim_suffix(" - Physical")
 	if event is InputEventJoypadButton:
 		var labels := ["A", "B", "X", "Y", "View", "Guide", "Start", "LS", "RS", "LB", "RB", "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →"]
 		if controller_family() == "playstation":

@@ -73,6 +73,8 @@ func _connect_quest_notifications() -> void:
 		quests.quest_failed.connect(_on_quest_failed)
 	if not quests.quest_cancelled.is_connected(_on_quest_cancelled):
 		quests.quest_cancelled.connect(_on_quest_cancelled)
+	if not operations.operation_completed.is_connected(_on_quest_rewards_collected):
+		operations.operation_completed.connect(_on_quest_rewards_collected)
 
 func _on_quest_added(quest: Quest) -> void:
 	if not quest.uses_guild_roster(): return
@@ -80,14 +82,22 @@ func _on_quest_added(quest: Quest) -> void:
 
 func _on_quest_state_changed(quest: Quest, state: String) -> void:
 	if not quest.uses_guild_roster(): return
-	if state == "complete": _notify_quest("QUEST_NOTICE_COMPLETE", quest, GameUI.SUCCESS)
+	if state == "complete": _notify_quest_ready.call_deferred(quest)
+
+func _notify_quest_ready(quest: Quest) -> void:
+	if not SaveGames.is_loading and not quest.context.get("reward_claimed", false):
+		_notify_quest("QUEST_NOTICE_COMPLETE", quest, GameUI.SUCCESS)
+
+func _on_quest_rewards_collected(quest: Quest) -> void:
+	if quest != null and quest.uses_guild_roster() and not SaveGames.is_loading and not quest.context.get("stockpile_reward_received", false):
+		_notify_quest("QUEST_NOTICE_FINISHED", quest, GameUI.SUCCESS)
 
 func _on_quest_failed(quest: Quest, reason_key: String) -> void:
 	if not quest.uses_guild_roster(): return
 	if toast == null or quest == null:
 		return
 	toast.notify(
-		tr("QUEST_NOTICE_FAILED") % [_get_quest_notice_name(quest), tr(reason_key)],
+		tr("QUEST_NOTICE_FAILED") % [quest.get_display_name(), tr(reason_key)],
 		GameUI.DANGER
 	)
 
@@ -98,17 +108,7 @@ func _on_quest_cancelled(quest: Quest, _reason_key: String) -> void:
 func _notify_quest(message_key: String, quest: Quest, accent: Color) -> void:
 	if toast == null or quest == null:
 		return
-	toast.notify(tr(message_key) % [_get_quest_notice_name(quest)], accent)
-
-func _get_quest_notice_name(quest: Quest) -> String:
-	if quest == null:
-		return tr("UNKNOWN")
-	var profile := quest.get_profile()
-	if profile != null:
-		return profile.get_display_name()
-	var key := "QUEST_TYPE_%s" % quest.quest_key.to_upper()
-	var translated := tr(key)
-	return quest.quest_key.capitalize() if translated == key else translated
+	toast.notify(tr(message_key) % quest.get_display_name(), accent)
 	
 func _initialized(_scene_info: SceneInfo) -> void:
 	SceneManager.add(_scene_info);
@@ -139,11 +139,7 @@ func input_moves_player() -> bool:
 	return move_player and not controller_ui_active()
 
 func controller_ui_active() -> bool:
-	if not InputManager.is_device(InputManager.InputDevice.CONTROLLER): return false
-	for scene: SceneInfo in SceneManager.ui_stack:
-		for instance in scene.get_live_instances():
-			if SceneManager.is_visible(instance): return true
-	return false
+	return InputManager.is_device(InputManager.InputDevice.CONTROLLER) and InputManager.controller_ui.active_root() != null
 	
 func _physics_process(_delta: float) -> void:
 	if not controller_ui_active() and Input.is_action_just_pressed("toggle_input") and spring_arm_camera != null:

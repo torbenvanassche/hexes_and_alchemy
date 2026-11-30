@@ -68,6 +68,7 @@ func _refresh() -> void:
 		status_label.text = ""
 		identity_label.text = ""
 		role_label.text = ""
+		role_label.remove_theme_color_override("font_color")
 		traits_label.text = ""
 		earnings_label.text = ""
 		injuries_label.text = ""
@@ -79,6 +80,7 @@ func _refresh() -> void:
 	rank_label.text = npc.get_rank_progress_label()
 	identity_label.text = "%s · %s" % [npc.get_profession_label(), npc.get_role_label()]
 	role_label.text = tr("UI_LABEL_VALUE") % [tr("NPC_ROLE"), npc.get_role_label()]
+	role_label.add_theme_color_override("font_color", npc.get_role_color())
 	traits_label.text = npc.get_traits_label()
 	earnings_label.text = tr("UI_LABEL_VALUE") % [tr("NPC_EARNINGS"), npc.earned_currency]
 	_refresh_condition()

@@ -1,5 +1,7 @@
 class_name Quest extends Resource
 
+const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
+
 enum QuestState {
 	WAITING,
 	EN_ROUTE,
@@ -83,6 +85,21 @@ func _notification(what: int) -> void:
 func add_supply(item: Resource, amount: int = 1) -> int:
 	return supplies.add(item, amount, true);
 	
+func get_recovery_preparation_multiplier() -> float:
+	return Preparation.SALVE_REST_MULTIPLIER if context.get("preparation") == Preparation.SALVE else 1.0
+
+func get_survey_preparation_bonus() -> int:
+	return Preparation.DRAUGHT_SURVEY_BONUS if context.get("preparation") == Preparation.DRAUGHT else 0
+
+func release_preparation(hub: HubState) -> void:
+	if hub == null or not context.get("preparation_reserved", false):
+		return
+	var item := context.get("preparation") as ItemInfo
+	context.erase("preparation_reserved")
+	if item != null:
+		var supply: Dictionary[ItemInfo, int] = {item: 1}
+		hub.deposit_items(supply)
+
 func add_to_party(npc: NPC, support_id: StringName = &"") -> bool:
 	if npc == null or party.has(npc) or not is_state(QuestState.WAITING) or not npc.is_available_for_quest():
 		return false
@@ -239,9 +256,23 @@ func _resolve_rank_experience_reward(explicit_reward: int) -> int:
 func get_offered_currency_reward() -> int:
 	return offered_currency_reward
 
+func get_required_party_size() -> int:
+	return 1 + get_selected_support_definitions().size()
+
+func get_guaranteed_member_pay(offer: int) -> int:
+	return floori(float(offer) / get_required_party_size())
+
 func get_profile() -> QuestProfile:
 	var objective := get_objective()
 	return objective.get_profile(quest_key) if objective != null else null
+
+func get_display_name() -> String:
+	var profile := get_profile()
+	if profile != null:
+		return profile.get_display_name()
+	var key := "QUEST_TYPE_%s" % quest_key.to_upper()
+	var translated := tr(key)
+	return quest_key.capitalize() if translated == key else translated
 
 func record_scouted_hex(hex: HexBase) -> void:
 	if quest_key != "scout" or hex == null:
@@ -263,6 +294,7 @@ func start() -> void:
 			break
 	if party.is_empty():
 		return
+	context.erase("preparation_reserved")
 	set_state(QuestState.EN_ROUTE);
 	
 func set_state(state: QuestState) -> void:

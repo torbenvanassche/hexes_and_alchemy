@@ -1,5 +1,7 @@
 extends QuestObjective
 
+const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
+
 enum ForestState {
 	HEALTHY,
 	DEPLETED
@@ -39,7 +41,21 @@ func can_interact() -> bool:
 func get_filtered_quest_types(active_state: int = state_machine.get_current_state_index()) -> Array[String]:
 	var options := super.get_filtered_quest_types(active_state)
 	if salvaged_remnants: options.erase("recover_timber")
+	if not options.has(Preparation.FIELD_TRIAL) or not is_instance_valid(Manager.instance):
+		return options
+	if Manager.instance.hub.alchemy_trial_completed or Manager.instance.quests.get_commissions().any(
+		func(quest: Quest) -> bool: return quest.quest_key == Preparation.FIELD_TRIAL
+	):
+		options.erase(Preparation.FIELD_TRIAL)
 	return options
+
+func get_quest_profile_reward_preview(quest_type_key: String) -> Array[RewardPreview]:
+	if quest_type_key != Preparation.FIELD_TRIAL:
+		return super.get_quest_profile_reward_preview(quest_type_key)
+	return [
+		RewardPreview.new(Preparation.SALVE, 1, 1),
+		RewardPreview.new(Preparation.DRAUGHT, 1, 1),
+	]
 
 func _set_tree_state(tree_enabled: bool) -> void:
 	trees.visible = tree_enabled;
@@ -69,6 +85,10 @@ func execute_quest(q: Quest) -> void:
 	if not await q.wait_for_work(duration, get_tree()):
 		_quest_running = false
 		return
+	if q.quest_key == Preparation.FIELD_TRIAL:
+		q.return_from_quest()
+		_quest_running = false
+		return
 
 	_pending_behaviour = behaviour
 	_pending_reveal_occupation = not is_occupation_revealed()
@@ -95,6 +115,9 @@ func _start_regrow(remaining: float = -1.0) -> void:
 	)
 	
 func complete_quest(_q: Quest) -> void:
+	if _q.quest_key == Preparation.FIELD_TRIAL:
+		_complete_alchemy_trial(_q)
+		return
 	if _q.quest_key == "recover_timber": salvaged_remnants = true
 	if _pending_reveal_occupation:
 		reveal_occupation()
@@ -121,6 +144,20 @@ func complete_quest(_q: Quest) -> void:
 	_pending_behaviour = ""
 	_pending_outcome = null
 	_pending_reveal_occupation = false
+
+func _complete_alchemy_trial(quest: Quest) -> void:
+	var hub := Manager.instance.hub
+	if hub.alchemy_trial_completed:
+		return
+	hub.alchemy_trial_completed = true
+	var samples: Dictionary[ItemInfo, int] = {
+		Preparation.SALVE: 1,
+		Preparation.DRAUGHT: 1,
+	}
+	var deposited := hub.deposit_items(samples)
+	if not deposited.is_empty():
+		quest.context["stockpile_reward_received"] = true
+		Manager.instance.toast.notify_rewards(tr("QUEST_NOTICE_ADDED_TO_STOCKPILE") % quest.get_display_name(), deposited)
 
 func _initialize_occupation() -> void:
 	if hex == null:

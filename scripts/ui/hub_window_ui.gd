@@ -3,7 +3,7 @@ extends Control
 
 signal tab_changed(tab_id: String)
 
-@onready var inventory_button: Button = $Spread/Contents/Stores
+@onready var inventory_button: Button = $Spread/Contents/Stockpile
 @onready var operations_button: Button = $Spread/Contents/Commissions
 @onready var projects_button: Button = $Spread/Contents/Village
 @onready var inventory_page: Control = $Spread/PageHost/InventoryPage
@@ -29,6 +29,8 @@ func _ready() -> void:
 	_register_tab_button(operations_button, "operations")
 	_register_tab_button(projects_button, "projects")
 	_register_tab_button($Spread/Contents/Trade, "trade")
+	Manager.instance.campaign.journal_tabs_changed.connect(_refresh_journal_tabs)
+	_refresh_journal_tabs()
 	_register_tab_button($Spread/Contents/People, "people")
 	_register_tab_button($Spread/Contents/Notes, "notes")
 	_connect_hub_signals()
@@ -62,11 +64,17 @@ func _show_tab(tab_id: String) -> void:
 	for key: String in _pages:
 		_pages[key].visible = key == active_tab
 		_buttons[key].set_pressed_no_signal(key == active_tab)
+	Manager.instance.campaign.introduce_journal_tabs([active_tab])
 	if active_tab == "notes" and is_node_ready():
 		$Spread/PageHost/NotesPage.on_enter()
 	if active_tab == "trade" and is_node_ready():
 		trade_page.on_enter()
 	tab_changed.emit(active_tab)
+
+func _refresh_journal_tabs() -> void:
+	var campaign := Manager.instance.campaign
+	for tab: String in _buttons:
+		_buttons[tab].visible = campaign.is_journal_tab_introduced(tab)
 
 func _connect_hub_signals() -> void:
 	if Manager.instance == null or Manager.instance.hub == null:

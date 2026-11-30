@@ -46,6 +46,21 @@ autowrap_mode = 3
 layout_mode = 2
 autowrap_mode = 3
 
+[node name="Tracking" type="HBoxContainer" parent="Body/Scroll/Content"]
+visible = false
+layout_mode = 2
+
+[node name="Destination" type="Label" parent="Body/Scroll/Content/Tracking"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="Clear" type="Button" parent="Body/Scroll/Content/Tracking"]
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+text = "CAMPAIGN_CLEAR_DESTINATION"
+
 [node name="MaterialsHeader" type="Label" parent="Body/Scroll/Content"]
 uppercase = true
 layout_mode = 2

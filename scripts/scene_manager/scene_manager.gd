@@ -1,12 +1,14 @@
 extends Node
 
+const UI_WINDOW_GROUP := &"_scene_windows"
+
 var scene_stack: Array[SceneInfo] = [];
 var ui_stack: Array[SceneInfo] = [];
 var scene_cache: SceneCache;
 var _ui_z_counter := 0
 
-@onready var root: Node3D = $"../game/scene_controller";
-@onready var _ui_container: CanvasLayer = $"../game/game_ui";
+var root: Node3D
+var _ui_container: CanvasLayer
 
 signal scene_entered(scene: Node)
 signal scene_exited(scene: Node)
@@ -169,6 +171,15 @@ func get_current_ui_scene() -> SceneInfo:
 		return ui_stack[-1];
 	return null;
 
+func get_front_ui() -> Control:
+	if not is_instance_valid(_ui_container):
+		return null
+	for index in range(_ui_container.get_child_count() - 1, -1, -1):
+		var control := _ui_container.get_child(index) as Control
+		if control != null and control.is_in_group(UI_WINDOW_GROUP) and control.is_visible_in_tree() and not control.is_queued_for_deletion():
+			return control
+	return null
+
 func set_visible_by_name(scene_name: String, state: bool = true) -> void:
 	set_visible(DataManager.instance.get_scene_by_name(scene_name), state);
 	
@@ -248,6 +259,7 @@ func add(n: SceneInfo, vis: bool = true) -> SceneInstance:
 		return instance;
 		
 	if n.type == SceneInfo.Type.UI:
+		instance.node.add_to_group(UI_WINDOW_GROUP)
 		_ui_container.add_child(instance.node);
 		promote_scene_instance(instance);
 	elif not instance.node.get_parent() == root:

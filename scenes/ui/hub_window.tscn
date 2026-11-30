@@ -52,6 +52,14 @@ toggle_mode = true
 alignment = 0
 text = "GUILD_JOURNAL_VILLAGE"
 
+[node name="Stockpile" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/HubWindow/Spread/Contents"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 48)
+theme_type_variation = &"JournalContents"
+toggle_mode = true
+alignment = 0
+text = "GUILD_JOURNAL_STOCKPILE"
+
 [node name="Commissions" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/HubWindow/Spread/Contents"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 48)
@@ -59,22 +67,6 @@ theme_type_variation = &"JournalContents"
 toggle_mode = true
 alignment = 0
 text = "GUILD_JOURNAL_COMMISSIONS"
-
-[node name="Trade" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/HubWindow/Spread/Contents"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 48)
-theme_type_variation = &"JournalContents"
-toggle_mode = true
-alignment = 0
-text = "GUILD_JOURNAL_TRADE"
-
-[node name="Stores" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/HubWindow/Spread/Contents"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 48)
-theme_type_variation = &"JournalContents"
-toggle_mode = true
-alignment = 0
-text = "GUILD_JOURNAL_STORES"
 
 [node name="People" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/HubWindow/Spread/Contents"]
 layout_mode = 2
@@ -91,6 +83,14 @@ theme_type_variation = &"JournalContents"
 toggle_mode = true
 alignment = 0
 text = "GUILD_JOURNAL_NOTES"
+
+[node name="Trade" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/HubWindow/Spread/Contents"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 48)
+theme_type_variation = &"JournalContents"
+toggle_mode = true
+alignment = 0
+text = "GUILD_JOURNAL_TRADE"
 
 [node name="Spacer" type="Control" parent="NinePatchRect/VBoxContainer/contentPanel/HubWindow/Spread/Contents"]
 layout_mode = 2

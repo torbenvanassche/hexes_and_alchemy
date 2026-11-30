@@ -1,5 +1,7 @@
 class_name QuestPostingService extends RefCounted
 
+const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
+
 class PostResult extends RefCounted:
 	var success := false
 	var quest: Quest
@@ -29,7 +31,8 @@ func post_quest(
 	rank_experience_reward: int,
 	selected_support_ids: Array[String],
 	supply_inventory: ContentGroup,
-	extra_context: Dictionary[String, Variant] = {}
+	extra_context: Dictionary[String, Variant] = {},
+	preparation: ItemInfo = null
 ) -> PostResult:
 	var result := PostResult.new()
 	if quest_manager == null:
@@ -62,7 +65,17 @@ func post_quest(
 		quest.context["supplies_reserved"] = true
 		quest.context["supply_source"] = supply_inventory
 
+	if preparation != null:
+		var supply: Dictionary[ItemInfo, int] = {preparation: 1}
+		if preparation != Preparation.for_quest(quest_type_key) or hub == null or not hub.withdraw_items(supply):
+			quest_manager.release_quest_supplies(quest)
+			quest_manager.refund_quest_reward(quest)
+			return _fail(result, "ALCHEMY_PREP_MISSING")
+		quest.context["preparation"] = preparation
+		quest.context["preparation_reserved"] = true
+
 	if not quest_manager.add_quest(quest):
+		quest.release_preparation(hub)
 		quest_manager.release_quest_supplies(quest)
 		quest_manager.refund_quest_reward(quest)
 		return _fail(result, "QUEST_POST_FAILED")

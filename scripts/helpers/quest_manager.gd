@@ -41,6 +41,165 @@ func get_commissions() -> Array[Quest]:
 		if quest != null and quest.uses_guild_roster(): commissions.append(quest)
 	return commissions
 
+func get_commission_pay_limit(quest: Quest) -> int:
+	var wallet := _get_commission_pay_wallet(quest)
+	return quest.get_offered_currency_reward() + _get_wallet_currency(wallet) if wallet != null else -1
+
+func raise_commission_pay(quest: Quest, new_total: int) -> String:
+	var wallet := _get_commission_pay_wallet(quest)
+	if wallet == null:
+		return "COMMISSION_PAY_UNAVAILABLE"
+	var current := quest.get_offered_currency_reward()
+	if new_total <= current:
+		return "COMMISSION_PAY_HIGHER_REQUIRED"
+	var difference := new_total - current
+	if difference > _get_wallet_currency(wallet):
+		return "COMMISSION_PAY_NOT_ENOUGH"
+
+	# Currency change listeners must see the updated reservation.
+	quest.offered_currency_reward = new_total
+	quest.context["reward_source"] = wallet
+	quest.context["reward_reserved"] = true
+	if wallet is HubState:
+		(wallet as HubState).add_currency(-difference)
+	else:
+		(wallet as PlayerController).currency -= difference
+	quest_list_changed.emit()
+	queue_assignment()
+	return ""
+
+func _is_unassigned_commission(quest: Quest) -> bool:
+	return (
+		not SaveGames.is_loading and quest != null and active_quests.has(quest)
+		and quest.uses_guild_roster() and quest.is_state(Quest.QuestState.WAITING)
+		and quest.party.is_empty()
+	)
+
+func _get_commission_pay_wallet(quest: Quest) -> Node:
+	if not _is_unassigned_commission(quest) or quest.context.get("reward_claimed", false):
+		return null
+	if quest.context.get("reward_reserved", false):
+		var source: Variant = quest.context.get("reward_source")
+		if source is HubState or source is PlayerController:
+			return source if is_instance_valid(source) else null
+		return null
+	# A zero-coin order has no reservation yet. Use the same wallet priority as posting.
+	if quest.get_offered_currency_reward() != 0 or not is_instance_valid(Manager.instance):
+		return null
+	if is_instance_valid(Manager.instance.hub):
+		return Manager.instance.hub
+	var player := Manager.instance.player_instance
+	return player if is_instance_valid(player) else null
+
+func _get_wallet_currency(wallet: Node) -> int:
+	return (wallet as HubState).currency if wallet is HubState else (wallet as PlayerController).currency
+
+## Read-only explanation for a posted order that has not left yet.
+func get_waiting_commission_status(quest: Quest) -> PackedStringArray:
+	if not _is_unassigned_commission(quest):
+		return PackedStringArray()
+	var manager := Manager.instance
+	if not is_instance_valid(manager) or manager.hub == null:
+		return PackedStringArray()
+	var departure_day := quest.get_scout_departure_day()
+	if departure_day > manager.time_of_day.get_day_number():
+		return _waiting_status("COMMISSION_WAIT_SCHEDULED", "COMMISSION_WAIT_SCHEDULED_STEP", [departure_day])
+
+	var objective := quest.get_objective() if is_instance_valid(quest.location) else null
+	if not is_instance_valid(quest.location) or (quest.requires_objective() and objective == null):
+		return _waiting_status("COMMISSION_WAIT_SITE", "COMMISSION_WAIT_SITE_STEP")
+	if objective != null:
+		if quest.context.get("supplies_reserved", false):
+			if not objective.quest_has_required_supplies(quest):
+				return _waiting_status("COMMISSION_WAIT_SUPPLIES", "COMMISSION_WAIT_RESERVED_STEP")
+		elif not objective.has_required_supplies(quest.quest_key, manager.hub.stockpile):
+			var missing := PackedStringArray()
+			var supplies := objective.get_required_supplies(quest.quest_key)
+			for item: ItemInfo in supplies:
+				var amount: int = supplies[item] - manager.hub.stockpile.get_count(item)
+				if amount > 0: missing.append("%d × %s" % [amount, item.get_display_name()])
+			var step := tr("COMMISSION_WAIT_STOCKPILE_STEP") if missing.is_empty() else tr("COMMISSION_WAIT_STOCKPILE_ITEMS_STEP") % ", ".join(missing)
+			return PackedStringArray([tr("COMMISSION_WAIT_SUPPLIES"), step])
+
+	var roster: Array[NPC] = []
+	var available: Array[NPC] = []
+	for home: FactionHome in _get_active_roster_homes():
+		for instance: SceneInstance in home.get_roster_npcs():
+			var npc := _get_npc_from_instance(instance)
+			if npc == null: continue
+			roster.append(npc)
+			if npc.is_available_for_quest(): available.append(npc)
+
+	var crew := QuestPartyPlanner.build(quest, available)
+	if crew != null:
+		var grid := manager.transport.get_grid()
+		if grid != null:
+			for npc: NPC in crew.members:
+				var start := grid.get_hex_at_world_position(npc.global_position)
+				if npc.get_quest_route(grid, start, quest.location).is_empty():
+					return _waiting_status("COMMISSION_WAIT_ROUTE", "COMMISSION_WAIT_ROUTE_STEP")
+		return _waiting_status("COMMISSION_WAIT_READY", "COMMISSION_WAIT_READY_STEP")
+	var offer := QuestPartyPlanner.get_minimum_offer(quest, available)
+	if offer >= 0:
+		var step := "COMMISSION_WAIT_PAY_STEP" if get_commission_pay_limit(quest) >= offer else "COMMISSION_WAIT_PAY_SAVE_STEP"
+		return _waiting_status("COMMISSION_WAIT_PAY", step, [offer])
+
+	var roles: Dictionary[String, int] = {manager.hub.get_required_role_for_quest(quest): 1}
+	for support: QuestSupportDefinition in quest.get_selected_support_definitions():
+		roles[support.provider_role] = roles.get(support.provider_role, 0) + 1
+	for role: String in roles:
+		var status := _get_waiting_role_status(roster, role, roles[role], quest.get_minimum_rank())
+		if not status.is_empty(): return status
+	var next_step := "COMMISSION_WAIT_NO_SUPPORT_STEP" if quest.get_required_party_size() > 1 else "COMMISSION_WAIT_NO_CREW_STEP"
+	return _waiting_status("COMMISSION_WAIT_NO_CREW", next_step)
+
+func _get_waiting_role_status(roster: Array[NPC], role: String, required: int, minimum_rank: AdventurerRank.Rank) -> PackedStringArray:
+	var role_count := 0
+	var qualified_count := 0
+	var available_count := 0
+	var busy: NPC
+	var recovering: NPC
+	var injured: NPC
+	var returning: NPC
+	for npc: NPC in roster:
+		if not npc.can_perform_role(role): continue
+		role_count += 1
+		if not npc.is_rank_at_least(minimum_rank): continue
+		qualified_count += 1
+		if npc.is_available_for_quest():
+			available_count += 1
+		elif npc.current_quest != null:
+			busy = npc
+		elif npc.is_severely_injured():
+			injured = npc
+		elif npc.is_state(NPC.NPCState.RESTING) or npc.rest_remaining_seconds > 0.0:
+			recovering = npc
+		else:
+			returning = npc
+
+	var role_key := "QUEST_ROLE_ANY" if role.is_empty() else "QUEST_ROLE_%s" % role.to_upper()
+	var role_name := tr(role_key)
+	if role_name == role_key: role_name = role.capitalize()
+	if role_count < required:
+		return _waiting_status("COMMISSION_WAIT_ROLE", "COMMISSION_WAIT_ROLE_STEP", [role_name])
+	if qualified_count < required:
+		return _waiting_status("COMMISSION_WAIT_RANK", "COMMISSION_WAIT_RANK_STEP", [role_name, AdventurerRank.get_display_name(minimum_rank)])
+	if available_count >= required:
+		return PackedStringArray()
+	if recovering != null:
+		return _waiting_status("COMMISSION_WAIT_RECOVERING", "COMMISSION_WAIT_RECOVERING_STEP", [recovering.get_display_name()])
+	if busy != null:
+		return _waiting_status("COMMISSION_WAIT_ASSIGNED", "COMMISSION_WAIT_ASSIGNED_STEP", [busy.get_display_name()])
+	if returning != null:
+		return _waiting_status("COMMISSION_WAIT_RETURNING", "COMMISSION_WAIT_RETURNING_STEP", [returning.get_display_name()])
+	if injured != null:
+		return _waiting_status("COMMISSION_WAIT_INJURED", "COMMISSION_WAIT_INJURED_STEP", [injured.get_display_name()])
+	return PackedStringArray()
+
+func _waiting_status(reason_key: String, step_key: String, arguments: Array = []) -> PackedStringArray:
+	var reason := tr(reason_key)
+	return PackedStringArray([reason if arguments.is_empty() else reason % arguments, tr(step_key)])
+
 func has_quest_for_location_and_type(location: HexBase, quest_type: String) -> bool:
 	return active_quests.any(func(q: Quest) -> bool:
 		return q != null and q.location == location and q.quest_key == quest_type
@@ -252,7 +411,7 @@ func get_available_support_provider_count(quest: Quest, definition: QuestSupport
 		for support_npc: NPC in available:
 			if support_npc == primary:
 				continue
-			if support_npc.can_consider_quest_for_role(quest, definition.provider_role):
+			if support_npc.assess_quest_offer(quest, definition.provider_role).accepts():
 				provider_count += 1
 		highest_count = maxi(highest_count, provider_count)
 	return highest_count
@@ -326,7 +485,8 @@ func add_quest(q: Quest) -> bool:
 		quest_added.emit(q)
 		quest_list_changed.emit();
 		quest_availability_changed.emit()
-		try_assign_waiting_quests();
+		if q.uses_guild_roster():
+			queue_assignment()
 		return true
 	return false
 
@@ -359,16 +519,18 @@ func refund_quest_reward(quest: Quest) -> void:
 		return
 	var amount := quest.get_offered_currency_reward()
 	var source: Variant = quest.context.get("reward_source")
+	quest.context["reward_reserved"] = false
 	if source is HubState:
 		(source as HubState).add_currency(amount)
 	elif source is PlayerController:
 		(source as PlayerController).currency += amount
-	quest.context["reward_reserved"] = false
 
 func fail_quest(quest: Quest, reason_key: String) -> void:
 	if quest == null or quest.is_state(Quest.QuestState.FAILED) or quest.is_state(Quest.QuestState.CANCELLED):
 		return
 	_cancel_party(quest)
+	if is_instance_valid(Manager.instance):
+		quest.release_preparation(Manager.instance.hub)
 	release_quest_supplies(quest)
 	refund_quest_reward(quest)
 	quest.mark_failed(reason_key)
@@ -379,6 +541,8 @@ func cancel_quest(quest: Quest, reason_key: String = "QUEST_CANCELLED") -> void:
 	if quest == null or quest.is_state(Quest.QuestState.COMPLETE) or quest.is_state(Quest.QuestState.CANCELLED):
 		return
 	_cancel_party(quest)
+	if is_instance_valid(Manager.instance):
+		quest.release_preparation(Manager.instance.hub)
 	release_quest_supplies(quest)
 	refund_quest_reward(quest)
 	quest.mark_cancelled(reason_key)

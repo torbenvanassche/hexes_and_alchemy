@@ -7,3 +7,4 @@ script = ExtResource("1_trait")
 id = &"greedy"
 translation_key_name = "NPC_TRAIT_GREEDY"
 currency_reward_score_multiplier = 0.25
+minimum_wage_bonus = 2

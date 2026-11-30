@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="QuestProfile" format=3]
+
+[ext_resource type="Script" path="res://scripts/quests/quest_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+quest_key = "alchemy_field_trial"
+behaviour = "forage"
+required_role = "tender"
+translation_key_name = "ALCHEMY_PREP_TRIAL"
+description_key = "ALCHEMY_PREP_TRIAL_DETAIL"
+expected_reward_key = "ALCHEMY_PREP_TRIAL_REWARD"
+duration_seconds = 5.0
+available_states = Array[String](["HEALTHY", "DEPLETED"])
+blocked_by_active_occupation = true

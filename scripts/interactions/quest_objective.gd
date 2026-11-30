@@ -369,10 +369,15 @@ func grant_player_inventory_rewards(rewards: Dictionary[ItemInfo, int], quest: Q
 	var granted_rewards := quest.apply_loot_quantity_multiplier(combined) if quest != null else combined
 
 	if Manager.instance.hub != null:
-		Manager.instance.hub.deposit_items(granted_rewards)
+		var deposited := Manager.instance.hub.deposit_items(granted_rewards)
+		if deposited.is_empty():
+			return
+		var title := tr("QUEST_REQUEST_REWARDS")
+		if quest != null:
+			quest.context["stockpile_reward_received"] = true
+			title = tr("QUEST_NOTICE_ADDED_TO_STOCKPILE") % quest.get_display_name()
 		if Manager.instance.toast != null:
-			var profile := quest.get_profile() if quest != null else null
-			Manager.instance.toast.notify_rewards(profile.get_display_name() if profile != null else tr("QUEST_REQUEST_REWARDS"), granted_rewards)
+			Manager.instance.toast.notify_rewards(title, deposited)
 		return
 
 	if Manager.instance.player_instance == null:

@@ -4,7 +4,7 @@ extends Node
 signal changed()
 signal commission_requested(site: QuestObjective, preferred: Array[String], scouting: bool)
 signal request_requested(id: String)
-@export var catalog: RegionalCatalog = preload("res://resources/regional/catalog.tres")
+@export var catalog: RegionalCatalog
 @export_range(30.0, 1800.0, 10.0) var incident_interval := 180.0
 var projects: Dictionary[String, CommunityProjectState] = {}
 var unlocked_recipes: Dictionary[String, bool] = {}
@@ -25,6 +25,9 @@ var _presentation := CommunityPresentation.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	# The catalog includes buildable scenes that depend on this script.
+	if catalog == null:
+		catalog = load("res://resources/regional/catalog.tres") as RegionalCatalog
 	discoveries.definitions = catalog.discoveries
 	_ensure_projects()
 	_connect_managers.call_deferred()
@@ -74,7 +77,7 @@ func _refresh() -> void:
 	if grid == null or not grid.initialized: return
 	discoveries.refresh(grid)
 	_update_chapter()
-	_presentation.refresh(self)
+	_presentation.refresh(catalog.projects, projects)
 	changed.emit()
 
 func _process(delta: float) -> void:
@@ -180,10 +183,7 @@ func place_project(id: String) -> void:
 	var building := get_project_buildable(id)
 	if building == null:
 		WorldPlacement.begin(definition.construction, Manager.instance.hub.stockpile)
-	else:
-		Manager.instance.campaign.destination = building.current_step
-		Manager.instance.campaign.destination_name = definition.get_title()
-		Manager.instance.campaign.destination_changed.emit()
+	elif Manager.instance.campaign.track_destination(building.current_step, definition.get_title()):
 		SceneManager.remove_current_ui_scene()
 
 func _grant_project_rewards(definition: CommunityProjectDefinition) -> void:
@@ -361,7 +361,7 @@ func restore_state(fields: Dictionary[String, Variant], codec: SaveCodec) -> voi
 			state.blueprint_issued = true
 			if get_project_buildable(definition.id) == null:
 				Manager.instance.hub.stockpile.add(definition.blueprint, 1, true)
-	_presentation.refresh(self)
+	_presentation.refresh(catalog.projects, projects)
 	queue_refresh()
 
 func get_incident_requester() -> CommunityProjectDefinition:

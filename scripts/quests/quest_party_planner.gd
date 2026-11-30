@@ -8,31 +8,34 @@ class Assignment extends RefCounted:
 	var members: Array[NPC] = []
 	var score := 0.0
 
-static func build(quest: Quest, available_npcs: Array[NPC]) -> Assignment:
+static func build(quest: Quest, available_npcs: Array[NPC], offered_pay := -1) -> Assignment:
 	if quest == null:
 		return null
 
 	var best_assignment: Assignment = null
 	for primary: NPC in available_npcs:
-		if primary == null or not primary.wants_quest(quest):
+		if primary == null:
+			continue
+		var lead := primary.assess_quest_offer(quest, "", offered_pay)
+		if not lead.accepts():
 			continue
 
 		var remaining := available_npcs.duplicate()
 		remaining.erase(primary)
 		var support_assignments: Dictionary[StringName, NPC] = {}
 		var members: Array[NPC] = [primary]
-		var score := primary.evaluate_quest(quest)
+		var score := lead.score
 		var complete := true
 
 		for definition: QuestSupportDefinition in quest.get_selected_support_definitions():
-			var support_npc := _get_best_support_npc(quest, definition, remaining)
+			var support_npc := _get_best_support_npc(quest, definition, remaining, offered_pay)
 			if support_npc == null:
 				complete = false
 				break
 			support_assignments[definition.id] = support_npc
 			members.append(support_npc)
 			remaining.erase(support_npc)
-			score += support_npc.evaluate_quest_for_role(quest, definition.provider_role) * 0.25
+			score += support_npc.assess_quest_offer(quest, definition.provider_role, offered_pay).score * 0.25
 
 		if not complete:
 			continue
@@ -45,22 +48,46 @@ static func build(quest: Quest, available_npcs: Array[NPC]) -> Assignment:
 			best_assignment.score = score
 	return best_assignment
 
+static func get_minimum_offer(quest: Quest, available_npcs: Array[NPC]) -> int:
+	var roles: Array[String] = [""]
+	for definition: QuestSupportDefinition in quest.get_selected_support_definitions():
+		if not roles.has(definition.provider_role):
+			roles.append(definition.provider_role)
+	var candidate_totals: Dictionary[int, bool] = {}
+	var party_size := quest.get_required_party_size()
+	for npc: NPC in available_npcs:
+		if npc == null:
+			continue
+		for role: String in roles:
+			var wage := npc.assess_quest_offer(quest, role).minimum_pay
+			if wage >= 0 and wage * party_size > quest.get_offered_currency_reward():
+				candidate_totals[wage * party_size] = true
+	var totals := candidate_totals.keys()
+	totals.sort()
+	for amount: int in totals:
+		if build(quest, available_npcs, amount) != null:
+			return amount
+	return -1
+
 static func _get_best_support_npc(
 	quest: Quest,
 	definition: QuestSupportDefinition,
-	available_npcs: Array[NPC]
+	available_npcs: Array[NPC],
+	offered_pay: int
 ) -> NPC:
 	if definition == null or definition.provider_role == "":
 		return null
 	var best_npc: NPC = null
 	var best_score := -1.0
 	for npc: NPC in available_npcs:
-		if npc == null or not npc.can_consider_quest_for_role(quest, definition.provider_role):
+		if npc == null:
 			continue
-		var score := npc.evaluate_quest_for_role(quest, definition.provider_role)
-		if best_npc == null or score > best_score:
+		var decision := npc.assess_quest_offer(quest, definition.provider_role, offered_pay)
+		if not decision.accepts():
+			continue
+		if best_npc == null or decision.score > best_score:
 			best_npc = npc
-			best_score = score
+			best_score = decision.score
 	return best_npc
 
 static func commit(assignment: Assignment) -> bool:

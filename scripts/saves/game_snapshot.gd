@@ -3,7 +3,7 @@ extends RefCounted
 
 const WORLD_SETTINGS := ["generation_version", "world_chunk_radius", "startup_work_budget_ms", "same_discovery_spacing", "discovery_repeat_penalty", "structure_candidates_per_step", "discovery_variation_radius", "discovery_variant_repeat_penalty", "disruption_spacing", "generate_chunks_near_player", "player_settlement", "chunk_radius", "chunk_size", "pointy_top", "_spacing", "generate_elevation", "elevation_unit_height", "elevation_feature_cell_size", "elevation_feature_density", "elevation_min_radius", "elevation_max_radius", "keep_protected_chunks_flat", "protected_chunk_elevation_buffer", "generate_slope_entrances", "slope_entrance_density", "minimum_slope_entrances_per_area", "elevated_tiles_per_extra_slope_entrance", "custom_regions", "use_global_regions", "generate_ocean", "protected_chunks", "protected_chunk_feature_buffer", "settlement_feature_buffer", "required_starting_structures", "required_structure_max_walk_distance", "repair_failed_starter_terrain", "nearby_settlement", "settlement_min_walk_distance", "settlement_max_walk_distance"]
 const NPC_FIELDS := ["npc_info", "recruited_display_name", "recruited_traits", "has_recruited_traits", "rank", "rank_experience", "equipment", "earned_currency", "rest_remaining_seconds", "rest_duration_seconds", "recovering_from_injury", "active_injuries", "career_age_seconds", "retirement_pending", "last_completed_quest_key"]
-const HUB_FIELDS := ["currency", "prestige", "recruitment_prestige", "spots", "activity_log"]
+const HUB_FIELDS := ["currency", "prestige", "recruitment_prestige", "spots", "activity_log", "alchemy_trial_completed"]
 const REGIONAL_FIELDS := ["projects", "unlocked_recipes", "resolved_incidents", "active_incident", "completed_commissions", "expeditions_completed", "chapter_complete", "incident_remaining", "incident_serial", "selected_project"]
 const REPUTATION_FIELDS := ["reputation", "notoriety", "stewardship", "regional_hazard", "completed_quests", "supported_world_sites"]
 const HISTORY_FIELDS := ["offered_currency_reward", "minimum_rank_override", "rank_experience_reward", "scout_revealed_tiles", "scout_discovered_structures", "outcome", "party", "primary_member", "support_members", "party_fates", "supplies", "required_cargo", "work_remaining"]
@@ -70,7 +70,7 @@ func capture(grid: MainGrid) -> Dictionary[String, Variant]:
 		"reputation": codec.fields(manager.reputation, REPUTATION_FIELDS),
 		"time": codec.fields(manager.time_of_day, ["days", "_time"]),
 		"player": {"position": codec.encode(manager.player_instance.global_position), "settlement": codec.encode(active_hex.cube_id)},
-		"campaign": codec.fields(manager.campaign, ["_completion_announced", "_chapter_completion_announced", "destination", "destination_name", "trade_destination"]),
+		"campaign": codec.fields(manager.campaign, ["_completion_announced", "_chapter_completion_announced", "destination", "destination_name", "trade_destination", "_tracked_opening_stage", "_opening_marker_step", "_introduced_journal_tabs"]),
 		"transport": codec.fields(manager.transport, ["villages", "active_shipment", "carrier"]),
 		"crafting": manager.crafting.capture_state(codec),
 		"continuing": codec.fields(manager.continuing, ["reward_paid"]),

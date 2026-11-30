@@ -1,6 +1,16 @@
 class_name NPC extends CharacterBody3D
 
+class QuestDecision extends RefCounted:
+	var reason_key := ""
+	var minimum_pay := -1
+	var score := 0.0
+
+	func accepts() -> bool:
+		return reason_key.is_empty()
+
 const SLOPE_SURFACE_COLLISION_MASK := 1 << 3
+const NAMEPLATE_RADIUS := 1.25
+const NAMEPLATE_MAX_HOVER_DISTANCE := 12.0
 
 @export var material: Material
 @export var move_speed := 5.0
@@ -24,6 +34,12 @@ var _last_survey_radius := -1
 @export var equipment: NpcEquipmentSlots
 
 @onready var interaction_trigger: Area3D = get_node_or_null("InteractionTrigger") as Area3D
+var _nameplate: PanelContainer
+var _nameplate_label: Label
+var _nameplate_role: Label
+var _nameplate_profile: NpcInfo
+var _nameplate_area: Area3D
+var _player_nearby := false
 
 enum NPCState { IDLE, READY_TO_MOVE, MOVING_TO_QUEST, AT_QUEST, RETURNING, DONE, RESTING, RETURNING_HOME }
 enum QuestFate { UNHARMED, INJURED, DEAD }
@@ -70,6 +86,7 @@ func _ready() -> void:
 	if npc_info != null:
 		rank = npc_info.starting_rank
 	_initialize_equipment()
+	_setup_nameplate()
 	_rank_up_from_experience()
 	home_position = global_position
 	visible = false
@@ -86,6 +103,130 @@ func _ready() -> void:
 	state_machine.bind_update(get_state_as_string(NPCState.RETURNING_HOME), _update_returning_home)
 	state_machine.state_entered.connect(_on_state_entered)
 	set_state(NPCState.IDLE)
+
+func _setup_nameplate() -> void:
+	_nameplate = PanelContainer.new()
+	_nameplate.name = "Nameplate"
+	_nameplate.visible = false
+	_nameplate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nameplate.z_index = 50
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.055, 0.068, 0.063, 0.98)
+	card_style.set_border_width_all(2)
+	card_style.set_corner_radius_all(3)
+	card_style.content_margin_left = 10.0
+	card_style.content_margin_right = 10.0
+	card_style.content_margin_top = 5.0
+	card_style.content_margin_bottom = 5.0
+	card_style.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	card_style.shadow_size = 4
+	card_style.shadow_offset = Vector2(0.0, 2.0)
+	_nameplate.add_theme_stylebox_override("panel", card_style)
+	_nameplate_label = Label.new()
+	_nameplate_label.text = get_display_name()
+	_nameplate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nameplate_label.add_theme_font_override("font", ThemeDB.get_project_theme().default_font)
+	_nameplate_label.add_theme_font_size_override("font_size", 16)
+	_nameplate_label.add_theme_color_override("font_color", Color(0.95, 0.91, 0.78))
+	_nameplate_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
+	_nameplate_label.add_theme_constant_override("shadow_offset_x", 1)
+	_nameplate_label.add_theme_constant_override("shadow_offset_y", 1)
+	var labels := VBoxContainer.new()
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	labels.add_theme_constant_override("separation", 1)
+	labels.add_child(_nameplate_label)
+	_nameplate_role = Label.new()
+	_nameplate_role.theme_type_variation = &"MutedSmallLabel"
+	_nameplate_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	labels.add_child(_nameplate_role)
+	_nameplate.add_child(labels)
+	_refresh_nameplate_role()
+	var ui_layer: CanvasLayer = null
+	if Manager.instance != null:
+		ui_layer = Manager.instance.get_parent().get_node_or_null("game_ui") as CanvasLayer
+	if ui_layer != null:
+		ui_layer.add_child(_nameplate)
+	else:
+		add_child(_nameplate)
+
+	_nameplate_area = Area3D.new()
+	_nameplate_area.name = "NameplateProximity"
+	_nameplate_area.collision_layer = 0
+	_nameplate_area.collision_mask = 1 # Player body/Interactor only; does not participate in gameplay triggers.
+	_nameplate_area.monitoring = true
+	_nameplate_area.monitorable = false
+	add_child(_nameplate_area)
+	var shape_node := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = NAMEPLATE_RADIUS
+	shape_node.shape = sphere
+	_nameplate_area.add_child(shape_node)
+	_nameplate_area.area_entered.connect(_on_nameplate_area_entered)
+	_nameplate_area.area_exited.connect(_on_nameplate_area_exited)
+
+func _refresh_nameplate_role() -> void:
+	_nameplate_profile = npc_info
+	var color := get_role_color()
+	_nameplate_role.text = get_role_label()
+	_nameplate_role.add_theme_color_override("font_color", color)
+	var style := _nameplate.get_theme_stylebox("panel") as StyleBoxFlat
+	style.border_color = color.darkened(0.2)
+
+func _on_nameplate_area_entered(area: Area3D) -> void:
+	if area.get_parent() is PlayerController:
+		_player_nearby = true
+
+func _on_nameplate_area_exited(area: Area3D) -> void:
+	if area.get_parent() is PlayerController:
+		_player_nearby = false
+
+func _exit_tree() -> void:
+	if is_instance_valid(_nameplate):
+		_nameplate.queue_free()
+
+func _process(_delta: float) -> void:
+	if _nameplate == null:
+		return
+	if not visible:
+		_nameplate.hide()
+		return
+	var display_name := get_display_name()
+	if _nameplate_label.text != display_name:
+		_nameplate_label.text = display_name
+	var should_show := _player_nearby or _is_hovered_by_mouse()
+	var camera_controller := Manager.instance.spring_arm_camera if Manager.instance != null else null
+	var camera := camera_controller.camera if camera_controller != null else null
+	if not should_show or camera == null:
+		_nameplate.hide()
+		return
+	var anchor_3d := global_position + Vector3.UP * 0.58
+	if camera.is_position_behind(anchor_3d):
+		_nameplate.hide()
+		return
+	var anchor := camera.unproject_position(anchor_3d)
+	if not get_viewport().get_visible_rect().has_point(anchor):
+		_nameplate.hide()
+		return
+	if _nameplate_profile != npc_info:
+		_refresh_nameplate_role()
+	_nameplate.show()
+	_nameplate.size = _nameplate.get_combined_minimum_size()
+	_nameplate.position = (anchor - Vector2(_nameplate.size.x * 0.5, _nameplate.size.y + 4.0)).round()
+
+func _is_hovered_by_mouse() -> bool:
+	if Manager.instance == null or Manager.instance.spring_arm_camera == null:
+		return false
+	var camera := Manager.instance.spring_arm_camera.camera as Camera3D
+	if camera == null:
+		return false
+	var mouse := get_viewport().get_mouse_position()
+	var origin := camera.project_ray_origin(mouse)
+	var direction := camera.project_ray_normal(mouse)
+	var to_npc := global_position + Vector3.UP * 0.25 - origin
+	var along := to_npc.dot(direction)
+	if along < 0.0 or along > NAMEPLATE_MAX_HOVER_DISTANCE:
+		return false
+	return (origin + direction * along).distance_squared_to(global_position + Vector3.UP * 0.25) <= NAMEPLATE_RADIUS * NAMEPLATE_RADIUS
 
 func _on_state_entered(state: String) -> void:
 	_set_world_presence(state in [
@@ -329,6 +470,9 @@ func get_role_label() -> String:
 		return tr("NPC_ROLE_ADVENTURER")
 	return npc_info.get_role_display_name()
 
+func get_role_color() -> Color:
+	return npc_info.get_role_color() if npc_info != null else NpcInfo.DEFAULT_ROLE_COLOR
+
 func get_operation_roles() -> Array[String]:
 	if npc_info == null:
 		return ["adventurer"]
@@ -354,46 +498,48 @@ func _get_traits() -> Array[AdventurerTraitDefinition]:
 		return recruited_traits
 	return npc_info.traits if npc_info != null else []
 
-func evaluate_quest(quest: Quest) -> float:
-	var required_role := ""
-	if Manager.instance != null and Manager.instance.hub != null:
+func assess_quest_offer(quest: Quest, required_role := "", offered_pay := -1) -> QuestDecision:
+	if required_role.is_empty() and Manager.instance != null and Manager.instance.hub != null:
 		required_role = Manager.instance.hub.get_required_role_for_quest(quest)
-	return evaluate_quest_for_role(quest, required_role)
-
-func evaluate_quest_for_role(quest: Quest, required_role: String) -> float:
-	if not can_consider_quest_for_role(quest, required_role):
-		return 0.0
+	var decision := QuestDecision.new()
+	decision.reason_key = _get_quest_eligibility_issue(quest, required_role)
+	if not decision.reason_key.is_empty():
+		return decision
 	var scoring_profile := npc_info if npc_info != null else NpcInfo.new()
-	return scoring_profile.get_quest_score(quest, rank, _get_distance_to_quest(quest), _get_traits())
+	var terms := scoring_profile.get_quest_terms(quest, rank, _get_distance_to_quest(quest), _get_traits())
+	decision.minimum_pay = terms.minimum_pay
+	var total_pay := offered_pay if offered_pay >= 0 else quest.get_offered_currency_reward()
+	var member_pay := quest.get_guaranteed_member_pay(total_pay)
+	decision.score = terms.score_at(member_pay)
+	if decision.minimum_pay < 0:
+		decision.reason_key = "OFFER_UNINTERESTED"
+	elif member_pay < decision.minimum_pay:
+		decision.reason_key = "OFFER_WAGE"
+	return decision
 
-func can_consider_quest(quest: Quest) -> bool:
-	var required_role := ""
-	if Manager.instance != null and Manager.instance.hub != null:
-		required_role = Manager.instance.hub.get_required_role_for_quest(quest)
-	return can_consider_quest_for_role(quest, required_role)
-
-func can_consider_quest_for_role(quest: Quest, required_role: String) -> bool:
-	if quest == null:
-		return false
-	if current_quest != null:
-		return false
-	if not quest.is_state(Quest.QuestState.WAITING) or not quest.party.is_empty():
-		return false
+func _get_quest_eligibility_issue(quest: Quest, required_role: String) -> String:
+	if quest == null or not quest.is_state(Quest.QuestState.WAITING) or not quest.party.is_empty():
+		return "OFFER_UNINTERESTED"
 	if not can_perform_role(required_role):
-		return false
+		return "OFFER_WRONG_ROLE"
+	if not is_rank_at_least(quest.get_minimum_rank()):
+		return "OFFER_RANK"
+	if current_quest != null:
+		return "OFFER_ASSIGNED"
+	if not is_available_for_quest():
+		return "OFFER_RECOVERING"
 	if Manager.instance != null and Manager.instance.hub != null:
 		var objective := quest.get_objective()
 		if objective != null:
 			if quest.context.get("supplies_reserved", false):
 				if not objective.quest_has_required_supplies(quest):
-					return false
+					return "QUEST_POST_MISSING_SUPPLIES"
 			elif not objective.has_required_supplies(quest.quest_key, Manager.instance.hub.stockpile):
-				return false
-	return is_rank_at_least(quest.get_minimum_rank())
+				return "QUEST_POST_MISSING_SUPPLIES"
+	return ""
 
 func wants_quest(quest: Quest) -> bool:
-	var scoring_profile := npc_info if npc_info != null else NpcInfo.new()
-	return scoring_profile.accepts_quest_score(evaluate_quest(quest))
+	return assess_quest_offer(quest).accepts()
 
 func add_rank_experience(amount: int) -> void:
 	if amount <= 0:
@@ -546,6 +692,7 @@ func _start_recovery_after_quest(quest: Quest, injured: bool = false) -> void:
 		var faction := Manager.instance.hub.get_faction_for_npc(self)
 		if faction != null:
 			rest_duration_seconds = faction.get_recovery_duration(rest_duration_seconds)
+	rest_duration_seconds *= quest.get_recovery_preparation_multiplier()
 	rest_remaining_seconds = rest_duration_seconds
 	if recovering_from_injury:
 		_notify_injury_recovery(ration_used)
@@ -832,15 +979,15 @@ func _can_use_boats_from_active_settlement() -> bool:
 		and Manager.instance.active_settlement.has_service(&"Shipyard")
 	)
 
-func get_scouting_radius(at_night: bool) -> int:
+func get_scouting_radius(at_night: bool, preparation_bonus := 0) -> int:
 	var bonus := equipment.get_scouting_radius_bonus() if equipment != null else 0
-	return maxi(0, scouting_exploration_radius + bonus - int(at_night))
+	return maxi(0, scouting_exploration_radius + bonus - int(at_night)) + preparation_bonus
 
 func survey_scout_hex(center: HexBase) -> void:
 	if center == null or current_quest == null or current_quest.quest_key != "scout":
 		return
 	var cycle := Manager.instance.time_of_day
-	var radius := get_scouting_radius(cycle.is_night())
+	var radius := get_scouting_radius(cycle.is_night(), current_quest.get_survey_preparation_bonus())
 	if _last_survey_hex == center.cube_id and _last_survey_radius == radius:
 		return
 	var grid := _get_active_grid()

@@ -22,7 +22,7 @@ func _process(delta: float) -> void:
 	_update_marker()
 
 func _update_marker() -> void:
-	visible = is_instance_valid(target) and target.is_inside_tree() and target.is_visible_in_tree()
+	visible = HexBase.is_location_mapped(target) and target.is_visible_in_tree()
 	if not visible:
 		return
 	var bounds := get_visible_bounds(target)

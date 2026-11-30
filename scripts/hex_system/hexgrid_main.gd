@@ -22,6 +22,13 @@ const REQUIRED_PLACEMENT_ALLOW_SETTLEMENT_SPACING := 2
 const REQUIRED_PLACEMENT_ALLOW_RESERVED := 3
 var _required_starting_structure_coords: Dictionary[StructureInfo, Array] = {}
 
+func get_required_starting_structure(structure: StructureInfo) -> HexBase:
+	var coords: Array = _required_starting_structure_coords.get(structure, [])
+	if coords.is_empty():
+		return null
+	var hex := get_hex_at_cube_id(coords[0])
+	return hex if hex != null and hex.structure != null and hex.structure.structure_info == structure else null
+
 func _get_required_structures() -> Array[StructureInfo]:
 	var structures: Array[StructureInfo] = required_starting_structures.duplicate()
 	if nearby_settlement != null and not structures.has(nearby_settlement):

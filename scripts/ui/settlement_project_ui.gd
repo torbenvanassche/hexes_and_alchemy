@@ -11,6 +11,9 @@ var _refresh_gate: RefreshGate
 @onready var market_button: Button = $Body/Scroll/Content/Alternatives/Market
 @onready var board_button: Button = $Body/Scroll/Content/Alternatives/Board
 @onready var treasury_label: Label = $Body/Scroll/Content/Treasury
+@onready var tracking: HBoxContainer = $Body/Scroll/Content/Tracking
+@onready var tracked_destination: Label = $Body/Scroll/Content/Tracking/Destination
+@onready var clear_marker: Button = $Body/Scroll/Content/Tracking/Clear
 
 func _ready() -> void:
 	_refresh_gate = RefreshGate.new(self, _refresh)
@@ -18,10 +21,12 @@ func _ready() -> void:
 	$Body/Scroll/Content/Alternatives.tooltip_text = tr("CAMPAIGN_FORGE_CHOICES")
 	var campaign: SettlementCampaign = Manager.instance.campaign
 	campaign.changed.connect(_queue_refresh)
+	campaign.destination_changed.connect(_refresh_tracking)
 	Manager.instance.continuing.changed.connect(_queue_refresh)
 	primary_button.pressed.connect(func() -> void: campaign.perform_action(_primary_action))
 	market_button.pressed.connect(campaign.perform_action.bind("market"))
 	board_button.pressed.connect(campaign.perform_action.bind("board"))
+	clear_marker.pressed.connect(_clear_marker)
 	_refresh()
 
 func _queue_refresh() -> void:
@@ -41,12 +46,14 @@ func _refresh() -> void:
 		materials_list.remove_child(child)
 		child.queue_free()
 	if campaign.is_forge_chapter():
-		$Body/Scroll/Content/Title.text = campaign.get_title()
-		$Body/Scroll/Content/Purpose.text = campaign.get_purpose()
+		$Body/Scroll/Content/Title.text = tr("CAMPAIGN_TIMBER_TITLE" if campaign.is_first_commission() else "CAMPAIGN_FORGE_TITLE")
+		$Body/Scroll/Content/Purpose.text = tr("CAMPAIGN_TIMBER_PURPOSE" if campaign.is_first_commission() else "CAMPAIGN_FORGE_PURPOSE")
 		step_label.text = campaign.get_step_text()
 		guidance_label.text = campaign.get_guidance()
-		for item: ItemInfo in campaign.get_current_requirements():
-			_add_material(item, campaign.get_requirement_count(item), campaign.get_current_requirements()[item])
+		if campaign.stage in [SettlementCampaign.Stage.WAIT_TIMBER, SettlementCampaign.Stage.BLUEPRINT, SettlementCampaign.Stage.PLACE_FOUNDATION, SettlementCampaign.Stage.MATERIALS, SettlementCampaign.Stage.CONSTRUCTION]:
+			var requirements := campaign.get_current_requirements()
+			for item: ItemInfo in requirements:
+				_add_material(item, campaign.get_requirement_count(item), requirements[item])
 		$Body/Scroll/Content/MaterialsHeader.text = tr("CAMPAIGN_MATERIALS_BUILD")
 		_primary_action = campaign.get_primary_action()
 	else:
@@ -69,14 +76,29 @@ func _refresh() -> void:
 		for objective: Dictionary in Manager.instance.continuing.objectives(): _add_milestone(objective.text, objective.done)
 	materials_list.visible = materials_list.get_child_count() > 0
 	$Body/Scroll/Content/MaterialsHeader.visible = materials_list.visible
-	primary_button.visible = not _primary_action.is_empty()
-	$Body/Scroll/Content/ActionRule.visible = primary_button.visible
-	primary_button.text = tr("CAMPAIGN_ACTION_%s" % _primary_action.to_upper()) if primary_button.visible else ""
+	primary_button.text = tr("CAMPAIGN_ACTION_%s" % _primary_action.to_upper()) if not _primary_action.is_empty() else ""
 	primary_button.disabled = not campaign.can_perform_action(_primary_action)
-	market_button.visible = _primary_action != "market"
-	board_button.visible = _primary_action != "board"
+	_refresh_tracking()
+	market_button.visible = campaign.stage == SettlementCampaign.Stage.MATERIALS
+	board_button.visible = campaign.stage == SettlementCampaign.Stage.MATERIALS and _primary_action != "board"
+	$Body/Scroll/Content/Alternatives.visible = market_button.visible or board_button.visible
 	market_button.disabled = campaign.get_destination("market") == null
 	board_button.disabled = campaign.get_destination("board") == null
+
+func _refresh_tracking() -> void:
+	var campaign := Manager.instance.campaign
+	tracking.visible = HexBase.is_location_mapped(campaign.destination)
+	if tracking.visible:
+		tracked_destination.text = tr("CAMPAIGN_TRACKING_DESTINATION") % campaign.destination_name
+	var already_marked := tracking.visible and campaign.destination == campaign.get_destination(_primary_action)
+	primary_button.visible = not _primary_action.is_empty() and not already_marked
+	$Body/Scroll/Content/ActionRule.visible = primary_button.visible
+
+func _clear_marker() -> void:
+	var hand_off_focus := clear_marker.has_focus() and InputManager.is_device(InputManager.InputDevice.CONTROLLER)
+	Manager.instance.campaign.clear_destination()
+	if hand_off_focus and primary_button.visible and not primary_button.disabled:
+		primary_button.grab_focus()
 
 func _add_milestone(text: String, complete: bool) -> void:
 	var row := REQUIREMENT_ROW.instantiate() as SettlementRequirementRowUI

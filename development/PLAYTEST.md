@@ -14,6 +14,10 @@ Commission offers show wages, the selling value of consumed supplies, conditiona
 
 Repeat last order on Guild commissions reuses its site, pay, rank and support while checking and reserving costs again. Completed site cards also offer repetition. An unavailable site or insufficient supplies blocks posting rather than bypassing the normal lifecycle.
 
+Journal → Commissions lists work that needs attention. Test collecting a reward with auto-collect off, opening a commission waiting for crew, and jumping to Trade for a blocked shipment. Each entry should clear when its issue is resolved.
+
+Look for Alchemist’s field trial at mapped woods. Collect the two samples, then compare the commission recovery estimate with the restorative salve and the scouting radius with the surveyor’s draught. Cancel a prepared order before departure to check the refund, then save and resume an order after departure.
+
 The blacksmith accepts quantity 1–99 with eight orders maximum. Ingredients reserve immediately; cancellation refunds unfinished work. Watch active progress, change recipes while it runs and save with work queued.
 
 Prestige funds projects. Recruitment standing preserves the highest reached prestige balance, so spending prestige never removes earned candidate rank access. Reputation improves established-partner pay and unlocks carrier training. Bookkeeping-only regional metrics are not prominent progression bars.

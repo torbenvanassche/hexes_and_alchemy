@@ -33,6 +33,12 @@ func setup(value: QuestSupportDefinition, selected: bool, provider_count: int) -
 func is_selected() -> bool:
 	return _selected
 
+func set_available_provider_count(count: int) -> void:
+	if available_provider_count == count:
+		return
+	available_provider_count = count
+	_refresh_availability()
+
 func _apply_data() -> void:
 	if not is_node_ready():
 		return

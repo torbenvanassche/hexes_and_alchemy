@@ -6,15 +6,17 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/components/quest_support_row.tscn" id="7_support_row"]
 
 [ext_resource type="PackedScene" path="res://scenes/ui/components/scout_preview.tscn" id="8_scout_preview"]
+[ext_resource type="PackedScene" path="res://scenes/ui/components/quest_offer_summary.tscn" id="9_offer_summary"]
+[ext_resource type="Texture2D" path="res://sprites/ui/line/book.svg" id="10_notes"]
 
-[node name="Window" unique_id=1301866213 node_paths=PackedStringArray("content", "fit_scroll") instance=ExtResource("1_b8c84")]
-custom_minimum_size = Vector2(460, 0)
+[node name="Window" unique_id=1301866213 node_paths=PackedStringArray("content") instance=ExtResource("1_b8c84")]
+custom_minimum_size = Vector2(0, 0)
 resizable = false
-offset_right = 460.0
-offset_bottom = 233.0
+preferred_window_size = Vector2(500, 624)
+offset_right = 500.0
+offset_bottom = 624.0
 id = "WINDOW_NEW_QUEST"
 content = NodePath("NinePatchRect/VBoxContainer/contentPanel/QuestCreation")
-fit_scroll = NodePath("NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll")
 
 [node name="contentPanel" parent="NinePatchRect/VBoxContainer" parent_id_path=PackedInt32Array(554725130) index="1" unique_id=1040542232]
 size_flags_horizontal = 3
@@ -37,6 +39,8 @@ theme_override_constants/separation = 12
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+vertical_scroll_mode = 4
+follow_focus = true
 
 [node name="VBoxContainer" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll" index="0" unique_id=376979057]
 layout_mode = 2
@@ -111,7 +115,67 @@ layout_mode = 2
 size_flags_horizontal = 3
 text_overrun_behavior = 3
 
-[node name="ScoutSchedule" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="4"]
+[node name="MinimumRankRow" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="4" unique_id=1242870720]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MinimumRankLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/MinimumRankRow" index="0" unique_id=1312695443]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "QUEST_CREATION_MINIMUM_RANK"
+vertical_alignment = 1
+
+[node name="MinimumRank" type="HSlider" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/MinimumRankRow" index="1" unique_id=2095890718]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"RankSlider"
+max_value = 0.0
+step = 1.0
+editable = false
+scrollable = false
+ticks_on_borders = true
+tooltip_text = "QUEST_CREATION_MINIMUM_RANK_HINT"
+accessibility_name = "QUEST_CREATION_MINIMUM_RANK"
+
+[node name="SelectedRank" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/MinimumRankRow" index="2"]
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "—"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RewardOfferRow" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="5" unique_id=1781518387]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RewardOfferLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/RewardOfferRow" index="0" unique_id=587504926]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "QUEST_CREATION_REWARD_OFFER"
+vertical_alignment = 1
+
+[node name="RewardOfferAmount" type="SpinBox" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/RewardOfferRow" index="1" unique_id=241817572]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Preparation" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="6"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="UsePreparation" type="CheckButton" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/Preparation"]
+layout_mode = 2
+text = "ALCHEMY_PREP_SECTION"
+
+[node name="Effect" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/Preparation"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 2
+
+[node name="ScoutSchedule" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="7"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
@@ -134,48 +198,11 @@ tooltip_text = "QUEST_SCOUT_DEPARTURE_HINT"
 [node name="SurveyPreview" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/ScoutSchedule" instance=ExtResource("8_scout_preview")]
 layout_mode = 2
 
-[node name="MinimumRankRow" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="5" unique_id=1242870720]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="MinimumRankLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/MinimumRankRow" index="0" unique_id=1312695443]
-custom_minimum_size = Vector2(120, 0)
-layout_mode = 2
-text = "QUEST_CREATION_MINIMUM_RANK"
-vertical_alignment = 1
-
-[node name="MinimumRank" type="OptionButton" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/MinimumRankRow" index="1" unique_id=2095890718]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-text_overrun_behavior = 3
-
-[node name="RewardOfferRow" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="6" unique_id=1781518387]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="RewardOfferLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/RewardOfferRow" index="0" unique_id=587504926]
-custom_minimum_size = Vector2(120, 0)
-layout_mode = 2
-text = "QUEST_CREATION_REWARD_OFFER"
-vertical_alignment = 1
-
-[node name="RewardOfferAmount" type="SpinBox" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/RewardOfferRow" index="1" unique_id=241817572]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="InterestLabel" type="RichTextLabel" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="7" unique_id=1698834639]
+[node name="OfferSummary" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="8" instance=ExtResource("9_offer_summary")]
 visible = false
-custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-bbcode_enabled = true
-fit_content = true
-scroll_active = false
 
-[node name="ActiveQuestsSection" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="8" unique_id=2061038027]
+[node name="ActiveQuestsSection" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="9" unique_id=2061038027]
 visible = false
 layout_mode = 2
 size_flags_horizontal = 3
@@ -194,26 +221,36 @@ uppercase = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="DetailsPanel" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="9" unique_id=208017456]
+[node name="DetailsPanel" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="10" unique_id=208017456]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="DescriptionTopDivider" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="0" unique_id=554228156]
-visible = false
+[node name="DescriptionRow" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="0"]
 layout_mode = 2
 
-[node name="DescriptionLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="1" unique_id=95410111]
+[node name="DescriptionLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/DescriptionRow" index="0" unique_id=95410111]
 visible = false
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
+size_flags_horizontal = 3
 autowrap_mode = 3
+vertical_alignment = 1
 
-[node name="DetailsDivider" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="2" unique_id=184002013]
+[node name="ContextToggle" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/DescriptionRow" index="1"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"SmallButton"
+toggle_mode = true
+text = "QUEST_OFFER_SITE_NOTES"
+icon = ExtResource("10_notes")
+
+[node name="DetailsDivider" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="1" unique_id=184002013]
 visible = false
 layout_mode = 2
 
-[node name="MetaRow" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="3" unique_id=942240517]
+[node name="MetaRow" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="2" unique_id=942240517]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -226,7 +263,7 @@ size_flags_horizontal = 3
 [node name="DurationTitle" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/DurationBox" index="0" unique_id=149555129]
 theme_type_variation = &"MutedSmallLabel"
 layout_mode = 2
-text = "QUEST_DETAIL_DURATION_LABEL"
+text = "QUEST_OFFER_ON_SITE"
 uppercase = true
 
 [node name="DurationLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/DurationBox" index="1" unique_id=201177203]
@@ -243,7 +280,16 @@ layout_mode = 2
 text = "QUEST_DETAIL_RISK_LABEL"
 uppercase = true
 
-[node name="RiskLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RiskBox" index="1" unique_id=196523800]
+[node name="RiskValue" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RiskBox" index="1"]
+layout_mode = 2
+
+[node name="Icon" type="TextureRect" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RiskBox/RiskValue" index="0"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RiskLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RiskBox/RiskValue" index="1" unique_id=196523800]
 layout_mode = 2
 
 [node name="RewardBox" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow" index="2" unique_id=187914821]
@@ -258,34 +304,20 @@ layout_mode = 2
 text = "QUEST_DETAIL_REWARD_LABEL"
 uppercase = true
 
-[node name="RewardItems" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RewardBox" index="1" unique_id=182900517]
+[node name="RewardItems" type="HFlowContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RewardBox" index="1" unique_id=182900517]
 layout_mode = 2
 
-[node name="RewardText" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RewardBox" index="2" unique_id=98222171]
-visible = false
-custom_minimum_size = Vector2(120, 0)
-layout_mode = 2
-size_flags_horizontal = 3
-autowrap_mode = 3
-
-[node name="ContextBox" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="4" unique_id=149424121]
+[node name="ContextBox" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel" index="3" unique_id=149424121]
 visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ContextTitle" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/ContextBox" index="0" unique_id=1816414897]
-theme_type_variation = &"MutedSmallLabel"
-visible = false
-layout_mode = 2
-text = "QUEST_DETAIL_CONTEXT_LABEL"
-uppercase = true
-
-[node name="ContextLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/ContextBox" index="1" unique_id=829426491]
+[node name="ContextLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer/DetailsPanel/ContextBox" index="0" unique_id=829426491]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
 
-[node name="QuestSupplies" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="10" unique_id=1979064245]
+[node name="QuestSupplies" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="11" unique_id=1979064245]
 visible = false
 layout_mode = 2
 size_flags_horizontal = 3
@@ -303,7 +335,7 @@ theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 4
 
-[node name="QuestSupport" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="11" unique_id=642573541]
+[node name="QuestSupport" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="12" unique_id=642573541]
 visible = false
 layout_mode = 2
 size_flags_horizontal = 3
@@ -324,7 +356,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 5
 
-[node name="StatusLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="12" unique_id=1675641502]
+[node name="StatusLabel" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer/Scroll/VBoxContainer" index="13" unique_id=1675641502]
 visible = false
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2

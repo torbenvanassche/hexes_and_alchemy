@@ -29,7 +29,7 @@ content_margin_left = 12.0
 content_margin_top = 6.0
 content_margin_right = 12.0
 content_margin_bottom = 6.0
-bg_color = Color(0, 0, 0, 0)
+draw_center = false
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -93,13 +93,17 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.28, 0.3, 0.27, 1)
 
-[sub_resource type="StyleBoxFlat" id="DangerFocus"]
-draw_center = false
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.82, 0.49, 0.42, 1)
+[sub_resource type="StyleBoxFlat" id="Shortcut"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.08, 0.095, 0.09, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.62, 0.39, 0.28, 1)
 
 [sub_resource type="StyleBoxFlat" id="DangerHover"]
 content_margin_left = 12.0
@@ -134,6 +138,15 @@ bg_color = Color(0.62, 0.39, 0.28, 1)
 content_margin_top = 2.0
 content_margin_bottom = 2.0
 bg_color = Color(0.25, 0.3, 0.33, 1)
+
+[sub_resource type="StyleBoxFlat" id="DialogHeader"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.09411765, 0.1372549, 0.172549, 1)
+border_width_bottom = 1
+border_color = Color(0.55, 0.33, 0.24, 1)
 
 [sub_resource type="StyleBoxFlat" id="SlotHover"]
 bg_color = Color(0.15, 0.16, 0.14, 1)
@@ -181,15 +194,6 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.28, 0.3, 0.27, 1)
 
-[sub_resource type="StyleBoxFlat" id="Tab"]
-content_margin_left = 12.0
-content_margin_top = 6.0
-content_margin_right = 12.0
-content_margin_bottom = 6.0
-bg_color = Color(0, 0, 0, 0)
-border_width_bottom = 2
-border_color = Color(0, 0, 0, 0)
-
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [sub_resource type="StyleBoxFlat" id="ShortcutActive"]
@@ -203,18 +207,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.72, 0.48, 0.34, 1)
-
-[sub_resource type="StyleBoxFlat" id="Shortcut"]
-content_margin_left = 16.0
-content_margin_top = 8.0
-content_margin_right = 16.0
-content_margin_bottom = 8.0
-bg_color = Color(0.08, 0.095, 0.09, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.62, 0.39, 0.28, 1)
 
 [sub_resource type="StyleBoxFlat" id="ListRow"]
 draw_center = false
@@ -253,14 +245,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.62, 0.39, 0.28, 1)
-
-[sub_resource type="StyleBoxFlat" id="PrimaryFocus"]
-draw_center = false
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.78, 0.52, 0.37, 1)
 
 [sub_resource type="StyleBoxFlat" id="PrimaryHover"]
 content_margin_left = 12.0
@@ -318,17 +302,17 @@ draw_center = false
 border_width_bottom = 1
 border_color = Color(0.55, 0.33, 0.24, 1)
 
-[sub_resource type="StyleBoxFlat" id="DialogHeader"]
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 9.0
-bg_color = Color(0.09411765, 0.1372549, 0.172549, 1)
-border_width_bottom = 1
-border_color = Color(0.55, 0.33, 0.24, 1)
-
 [sub_resource type="StyleBoxFlat" id="SlotInterior"]
 bg_color = Color(0.12, 0.135, 0.125, 1)
+
+[sub_resource type="StyleBoxFlat" id="Tab"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0, 0, 0, 0)
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 0)
 
 [sub_resource type="StyleBoxFlat" id="ToastAccent"]
 bg_color = Color(0.62, 0.39, 0.28, 1)
@@ -355,18 +339,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.62, 0.39, 0.28, 1)
-
-[sub_resource type="StyleBoxFlat" id="WindowActionFocus"]
-content_margin_left = 6.0
-content_margin_top = 4.0
-content_margin_right = 6.0
-content_margin_bottom = 4.0
-bg_color = Color(0.08, 0.095, 0.09, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.78, 0.52, 0.37, 1)
 
 [sub_resource type="StyleBoxFlat" id="WorldPromptBadge"]
 content_margin_left = 9.0
@@ -428,15 +400,16 @@ CheckButton/styles/pressed = SubResource("Pressed")
 CompactLabel/base_type = &"Label"
 CompactLabel/colors/font_color = Color(0.65, 0.68, 0.64, 1)
 CompactLabel/font_sizes/font_size = 14
-ControllerBar/base_type = &"PanelContainer"
-ControllerBar/styles/panel = SubResource("Tooltip")
 ControllerDetails/base_type = &"PanelContainer"
 ControllerDetails/styles/panel = SubResource("Tooltip")
+ControllerFocus/base_type = &"Panel"
+ControllerFocus/styles/panel = SubResource("Focus")
+ControllerHints/base_type = &"PanelContainer"
+ControllerHints/styles/panel = SubResource("Shortcut")
 ControllerTextPreview/base_type = &"Label"
 ControllerTextPreview/font_sizes/font_size = 20
 DangerButton/base_type = &"Button"
 DangerButton/styles/disabled = SubResource("Disabled")
-DangerButton/styles/focus = SubResource("DangerFocus")
 DangerButton/styles/hover = SubResource("DangerHover")
 DangerButton/styles/hover_pressed = SubResource("DangerHover")
 DangerButton/styles/normal = SubResource("DangerButton")
@@ -448,11 +421,12 @@ DangerMeter/icons/grabber_highlight = ExtResource("6_meter_handle")
 DangerMeter/styles/grabber_area = SubResource("DangerFill")
 DangerMeter/styles/grabber_area_highlight = SubResource("DangerFill")
 DangerMeter/styles/slider = SubResource("DangerTrack")
+DialogHeader/base_type = &"PanelContainer"
+DialogHeader/styles/panel = SubResource("DialogHeader")
 DisplayLabel/base_type = &"Label"
 DisplayLabel/font_sizes/font_size = 26
 FlatButton/base_type = &"TextureButton"
 FlatButton/styles/disabled = ExtResource("8_slot_disabled")
-FlatButton/styles/focus = SubResource("SlotHover")
 FlatButton/styles/hover = SubResource("SlotHover")
 FlatButton/styles/hover_pressed = SubResource("SlotPressed")
 FlatButton/styles/normal = ExtResource("7_slot_normal")
@@ -557,6 +531,9 @@ OptionButton/styles/normal = SubResource("Button")
 OptionButton/styles/pressed = SubResource("Pressed")
 OverlayPanel/base_type = &"Panel"
 OverlayPanel/styles/panel = SubResource("DimOverlay")
+PageTitle/base_type = &"Label"
+PageTitle/font_sizes/font_size = 22
+PageTitle/fonts/font = SubResource("HeadingFont")
 Panel/styles/panel = SubResource("Surface")
 PanelContainer/styles/panel = SubResource("Surface")
 PopupMenu/colors/font_color = Color(0.88, 0.88, 0.83, 1)
@@ -579,7 +556,6 @@ PriceSuccessRichText/base_type = &"RichTextLabel"
 PriceSuccessRichText/colors/default_color = Color(0.6, 0.73, 0.58, 1)
 PrimaryButton/base_type = &"Button"
 PrimaryButton/styles/disabled = SubResource("Disabled")
-PrimaryButton/styles/focus = SubResource("PrimaryFocus")
 PrimaryButton/styles/hover = SubResource("PrimaryHover")
 PrimaryButton/styles/hover_pressed = SubResource("PrimaryHover")
 PrimaryButton/styles/normal = SubResource("Primary")
@@ -587,13 +563,15 @@ PrimaryButton/styles/pressed = SubResource("PrimaryHover")
 ProgressBar/font_sizes/font_size = 12
 ProgressBar/styles/background = SubResource("Track")
 ProgressBar/styles/fill = SubResource("Fill")
-PromptBarRow/base_type = &"HBoxContainer"
-PromptBarRow/constants/separation = 20
 PromptBinding/base_type = &"Label"
 PromptBinding/colors/font_color = Color(0.78, 0.52, 0.37, 1)
 PromptBinding/font_sizes/font_size = 14
 PromptRow/base_type = &"HBoxContainer"
 PromptRow/constants/separation = 6
+RankSlider/base_type = &"HSlider"
+RankSlider/styles/grabber_area = SubResource("DangerFill")
+RankSlider/styles/grabber_area_highlight = SubResource("DangerFill")
+RankSlider/styles/slider = SubResource("DangerTrack")
 RichTextLabel/colors/default_color = Color(0.88, 0.88, 0.83, 1)
 RichTextLabel/fonts/bold_font = SubResource("BodyFont")
 RichTextLabel/fonts/bold_italics_font = SubResource("BodyFont")
@@ -601,6 +579,10 @@ RichTextLabel/fonts/italics_font = SubResource("BodyFont")
 RichTextLabel/fonts/normal_font = SubResource("BodyFont")
 ScrollContainer/constants/scrollbar_h_separation = 12
 ScrollContainer/constants/scrollbar_v_separation = 12
+SectionHeading/base_type = &"Label"
+SectionHeading/colors/font_color = Color(0.85, 0.7, 0.56, 1)
+SectionHeading/font_sizes/font_size = 14
+SectionHeading/fonts/font = SubResource("HeadingFont")
 SectionTitle/base_type = &"Label"
 SectionTitle/colors/font_color = Color(0.88, 0.88, 0.83, 1)
 SectionTitle/font_sizes/font_size = 18
@@ -614,15 +596,6 @@ SettingsCategoryTabs/font_sizes/font_size = 14
 SettingsCategoryTabs/fonts/font = SubResource("HeadingFont")
 SettingsCategoryTabs/styles/tab_hovered = SubResource("Hover")
 SettingsCategoryTabs/styles/tabbar_background = SubResource("HeaderOutline")
-DialogHeader/base_type = &"PanelContainer"
-DialogHeader/styles/panel = SubResource("DialogHeader")
-PageTitle/base_type = &"Label"
-PageTitle/font_sizes/font_size = 22
-PageTitle/fonts/font = SubResource("HeadingFont")
-SectionHeading/base_type = &"Label"
-SectionHeading/colors/font_color = Color(0.85, 0.7, 0.56, 1)
-SectionHeading/font_sizes/font_size = 14
-SectionHeading/fonts/font = SubResource("HeadingFont")
 SlotInterior/base_type = &"Panel"
 SlotInterior/styles/panel = SubResource("SlotInterior")
 SmallButton/base_type = &"Button"
@@ -708,7 +681,6 @@ WindowAction/colors/icon_pressed_color = Color(0.78, 0.52, 0.37, 1)
 WindowAction/constants/icon_max_width = 16
 WindowAction/font_sizes/font_size = 18
 WindowAction/styles/disabled = SubResource("WindowAction")
-WindowAction/styles/focus = SubResource("WindowActionFocus")
 WindowAction/styles/hover = SubResource("WindowAction")
 WindowAction/styles/hover_pressed = SubResource("WindowAction")
 WindowAction/styles/normal = SubResource("WindowAction")

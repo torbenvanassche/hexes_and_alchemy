@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://resources/quest_profiles/quest_profile_forest_hunt.tres" id="8_hunt"]
 [ext_resource type="Resource" path="res://resources/quest_profiles/quest_profile_forest_secure.tres" id="9_secure"]
 [ext_resource type="Resource" path="res://resources/quest_profiles/quest_profile_forest_trap_hunt.tres" id="9_trap_hunt"]
+[ext_resource type="Resource" path="res://resources/quest_profiles/alchemist_field_trial.tres" id="10_alchemy_trial"]
 [ext_resource type="Script" uid="uid://dsjujerkbit85" path="res://scripts/quests/monster_occupation_definition.gd" id="10_monster_script"]
 [ext_resource type="Resource" path="res://resources/monster_occupations/prowling_wolves.tres" id="11_wolves"]
 [ext_resource type="Resource" path="res://resources/monster_occupations/goblin_raiders.tres" id="12_goblins"]
@@ -24,7 +25,7 @@ size = Vector3(1.6599602, 0.5864792, 1.6642027)
 
 [node name="Node3D" type="Node3D" unique_id=1405714178]
 script = ExtResource("1_ro7nm")
-quest_profiles = Array[ExtResource("3_profile_script")]([ExtResource("4_forage"), ExtResource("5_harvest"), ExtResource("6_timber"), ExtResource("7_replant"), ExtResource("8_hunt"), ExtResource("9_trap_hunt"), ExtResource("9_secure")])
+quest_profiles = Array[ExtResource("3_profile_script")]([ExtResource("4_forage"), ExtResource("5_harvest"), ExtResource("6_timber"), ExtResource("7_replant"), ExtResource("8_hunt"), ExtResource("9_trap_hunt"), ExtResource("9_secure"), ExtResource("10_alchemy_trial")])
 occupation_chance = 0.45
 occupation_pool = Array[ExtResource("10_monster_script")]([ExtResource("11_wolves"), ExtResource("12_goblins")])
 

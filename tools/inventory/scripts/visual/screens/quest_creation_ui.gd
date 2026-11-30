@@ -16,25 +16,29 @@ class QuestSelection extends RefCounted:
 @onready var scout_departure: OptionButton = scout_schedule.get_node("DepartureRow/Departure")
 @onready var scout_survey: ScoutPreviewUI = scout_schedule.get_node("SurveyPreview")
 @onready var minimum_rank_row: HBoxContainer = $MarginContainer/Scroll/VBoxContainer/MinimumRankRow
-@onready var minimum_rank_option: OptionButton = $MarginContainer/Scroll/VBoxContainer/MinimumRankRow/MinimumRank
+@onready var minimum_rank_slider: HSlider = minimum_rank_row.get_node("MinimumRank")
+@onready var minimum_rank_label: Label = minimum_rank_row.get_node("SelectedRank")
 @onready var reward_offer_row: HBoxContainer = $MarginContainer/Scroll/VBoxContainer/RewardOfferRow
 @onready var reward_offer_spin_box: SpinBox = $MarginContainer/Scroll/VBoxContainer/RewardOfferRow/RewardOfferAmount
-@onready var interest_label: RichTextLabel = $MarginContainer/Scroll/VBoxContainer/InterestLabel
+@onready var preparation_row: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/Preparation
+@onready var use_preparation: CheckButton = preparation_row.get_node("UsePreparation")
+@onready var preparation_effect: Label = preparation_row.get_node("Effect")
+@onready var offer_summary: QuestOfferSummaryUI = $MarginContainer/Scroll/VBoxContainer/OfferSummary
 @onready var active_quests_section: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/ActiveQuestsSection
 @onready var active_quests_list: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/ActiveQuestsSection/ActiveQuestsList
 @onready var details_panel: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel
-@onready var description_top_divider: HSeparator = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/DescriptionTopDivider
-@onready var description_label: Label = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/DescriptionLabel
+@onready var description_row: HBoxContainer = details_panel.get_node("DescriptionRow")
+@onready var description_label: Label = description_row.get_node("DescriptionLabel")
 @onready var details_divider: HSeparator = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/DetailsDivider
 @onready var meta_row: HBoxContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow
 @onready var duration_box: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/DurationBox
-@onready var duration_title: Label = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/DurationBox/DurationTitle
 @onready var duration_label: Label = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/DurationBox/DurationLabel
 @onready var risk_box: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RiskBox
-@onready var risk_label: Label = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RiskBox/RiskLabel
+@onready var risk_label: Label = risk_box.get_node("RiskValue/RiskLabel")
+@onready var risk_icon: TextureRect = risk_box.get_node("RiskValue/Icon")
 @onready var reward_box: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RewardBox
-@onready var reward_items: HBoxContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RewardBox/RewardItems
-@onready var reward_text_label: Label = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RewardBox/RewardText
+@onready var reward_items: HFlowContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/MetaRow/RewardBox/RewardItems
+@onready var context_toggle: Button = description_row.get_node("ContextToggle")
 @onready var context_box: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/ContextBox
 @onready var context_label: Label = $MarginContainer/Scroll/VBoxContainer/DetailsPanel/ContextBox/ContextLabel
 @onready var quest_supplies: Control = $MarginContainer/Scroll/VBoxContainer/QuestSupplies
@@ -54,36 +58,39 @@ class QuestSelection extends RefCounted:
 signal quest_created(quest: Quest)
 
 const SCOUT_QUEST_KEY := "scout"
+const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
+const RISK_ICONS := {
+	"QUEST_RISK_SAFE": preload("res://sprites/ui/line/risk_safe.svg"),
+	"QUEST_RISK_UNCERTAIN": preload("res://sprites/ui/line/risk_uncertain.svg"),
+	"QUEST_RISK_DANGEROUS": preload("res://sprites/ui/line/risk_dangerous.svg"),
+}
 enum ScoutDeparture { NOW, DAWN }
 
-var _offer_summary: Label
 var _current_offer: QuestOfferPreview
+var _preparation_item: ItemInfo
 var _refresh_gate: RefreshGate
 var forced_interaction: Interaction;
 var scout_only := false
 var _selected_support_ids: Array[String] = []
 var _support_selection_context := ""
+var _minimum_rank_available := false
 var _posting_service: QuestPostingService
 var _target_selector: QuestTargetSelector
 
 func _reset_ui() -> void:
 	_apply_mode_visibility()
 	scout_departure.select(ScoutDeparture.NOW)
-	_clear_offer_summary()
+	_clear_preview()
 	quest_type.clear();
 	quest_location.clear();
 	quest_type.disabled = true;
 	_clear_active_quest_cards()
-	if minimum_rank_option != null:
-		minimum_rank_option.clear()
-		minimum_rank_option.disabled = true
+	_set_minimum_rank_range(-1)
 	finish_quest_creation.disabled = true;
 	if reward_offer_spin_box != null:
 		reward_offer_spin_box.value = 0.0
 	_refresh_reward_offer_limit()
-	_set_details("")
 	_set_status("")
-	_set_interest_feedback("")
 	_refresh_required_supplies()
 	_clear_optional_supports()
 	if finish_quest_creation.pressed.is_connected(_create_quest):
@@ -91,20 +98,16 @@ func _reset_ui() -> void:
 
 func _ready() -> void:
 	_refresh_gate = RefreshGate.new(self, _refresh_live_offer)
-	_offer_summary = Label.new()
-	_offer_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_offer_summary.theme_type_variation = &"MutedLabel"
-	$MarginContainer/Scroll/VBoxContainer.add_child(_offer_summary)
-	$MarginContainer/Scroll/VBoxContainer.move_child(_offer_summary, interest_label.get_index() + 1)
+	context_toggle.toggled.connect(context_box.set_visible)
 	_configure_location_dropdown()
 	scout_departure.add_item("QUEST_SCOUT_SEND_NOW", ScoutDeparture.NOW)
 	scout_departure.add_item("QUEST_SCOUT_DEPART_AT_DAWN", ScoutDeparture.DAWN)
 	scout_departure.select(ScoutDeparture.NOW)
 	scout_departure.item_selected.connect(_on_scout_departure_selected)
+	use_preparation.toggled.connect(_on_preparation_toggled)
 	quest_location.item_selected.connect(_on_location_selected)
 	quest_type.item_selected.connect(_on_quest_type_selected)
-	if minimum_rank_option != null:
-		minimum_rank_option.item_selected.connect(_on_minimum_rank_selected)
+	minimum_rank_slider.value_changed.connect(_on_minimum_rank_changed)
 	if reward_offer_spin_box != null:
 		reward_offer_spin_box.value_changed.connect(_on_reward_offer_changed)
 	if scout_distance_spin_box != null:
@@ -114,7 +117,6 @@ func _ready() -> void:
 		scout_direction_option.item_selected.connect(_on_scout_direction_selected)
 	_connect_player_currency_signal()
 	_refresh_reward_offer_limit()
-	_request_window_refit()
 
 func _configure_location_dropdown() -> void:
 	var popup := quest_location.get_popup()
@@ -152,11 +154,11 @@ func _on_location_selected(idx: int) -> void:
 	if idx == -1:
 		_refresh_active_quests_for_location(null)
 		quest_type.clear()
+		_set_minimum_rank_range(-1)
 		quest_type.disabled = true
 		finish_quest_creation.disabled = true
-		_set_details("")
+		_clear_preview()
 		_set_status("")
-		_set_interest_feedback("")
 		_refresh_required_supplies()
 		_clear_optional_supports()
 		return;
@@ -165,11 +167,11 @@ func _on_location_selected(idx: int) -> void:
 	if location == null:
 		_refresh_active_quests_for_location(null)
 		quest_type.clear()
+		_set_minimum_rank_range(-1)
 		quest_type.disabled = true
 		finish_quest_creation.disabled = true
-		_set_details("")
+		_clear_preview()
 		_set_status("")
-		_set_interest_feedback("")
 		_refresh_required_supplies()
 		_clear_optional_supports()
 		return;
@@ -180,12 +182,11 @@ func _on_location_selected(idx: int) -> void:
 		quest_type.add_item(_get_quest_type_label(SCOUT_QUEST_KEY))
 		quest_type.set_item_metadata(0, SCOUT_QUEST_KEY)
 		quest_type.disabled = true
-		_refresh_minimum_rank_options()
+		_refresh_minimum_rank_range()
 		_refresh_quest_type_availability()
 		_refresh_required_supplies()
 		_refresh_optional_supports(true)
-		_refresh_quest_details()
-		_refresh_interest_feedback()
+		_refresh_offer_summary()
 		_update_finish_button()
 		return
 
@@ -193,11 +194,11 @@ func _on_location_selected(idx: int) -> void:
 		_refresh_active_quests_for_location(location)
 		_set_creation_controls_visible(false)
 		quest_type.clear()
+		_set_minimum_rank_range(-1)
 		quest_type.disabled = true
 		finish_quest_creation.disabled = true
-		_set_details("")
+		_clear_preview()
 		_set_status("")
-		_set_interest_feedback("")
 		_refresh_required_supplies()
 		_clear_optional_supports()
 		return;
@@ -213,32 +214,30 @@ func _on_location_selected(idx: int) -> void:
 	var has_types: bool = quest_type.item_count > 0
 	_set_creation_controls_visible(has_types)
 	if not has_types:
+		_set_minimum_rank_range(-1)
 		quest_type.disabled = true
 		finish_quest_creation.disabled = true
-		_set_details("")
+		_clear_preview()
 		_set_status("")
-		_set_interest_feedback("")
 		_refresh_required_supplies()
 		_clear_optional_supports()
 		return
 
 	quest_type.disabled = not has_types;
 	_select_first_creatable_quest_type(objective)
-	_refresh_minimum_rank_options()
+	_refresh_minimum_rank_range()
 	_refresh_quest_type_availability()
 	_refresh_required_supplies()
 	_refresh_optional_supports(true)
-	_refresh_quest_details()
-	_refresh_interest_feedback()
+	_refresh_offer_summary()
 	_update_finish_button()
 
 func _on_quest_type_selected(_idx: int) -> void:
-	_refresh_minimum_rank_options()
+	_refresh_minimum_rank_range()
 	_refresh_quest_type_availability()
 	_refresh_required_supplies()
 	_refresh_optional_supports(true)
-	_refresh_quest_details()
-	_refresh_interest_feedback()
+	_refresh_offer_summary()
 	_update_finish_button()
 
 func select_commission_type(key: String) -> void:
@@ -248,33 +247,26 @@ func select_commission_type(key: String) -> void:
 			_on_quest_type_selected(index)
 			return
 
-func _on_minimum_rank_selected(_idx: int) -> void:
-	_refresh_quest_type_availability()
-	_refresh_quest_details()
-	_refresh_interest_feedback()
-	_update_finish_button()
+func _on_minimum_rank_changed(_value: float) -> void:
+	_update_minimum_rank_label()
+	_refresh_support_availability()
+	_refresh_offer_summary()
 
 func _on_reward_offer_changed(_value: float) -> void:
 	_refresh_quest_type_availability()
-	_select_first_creatable_quest_type(_get_selected_objective())
-	_refresh_minimum_rank_options()
-	_refresh_required_supplies()
-	_refresh_optional_supports(false)
-	_refresh_quest_details()
-	_refresh_interest_feedback()
+	_refresh_support_availability()
+	_refresh_offer_summary()
 	_update_finish_button()
 
 func _on_scout_distance_changed(_value: float) -> void:
 	if not scout_only:
 		return
 	_apply_scouting_request()
-	_request_window_refit()
 
 func _on_scout_direction_selected(_idx: int) -> void:
 	if not scout_only:
 		return
 	_apply_scouting_request()
-	_request_window_refit()
 
 func _on_player_currency_amount_changed() -> void:
 	if _refresh_gate != null: _refresh_gate.request()
@@ -287,30 +279,55 @@ func _refresh_live_offer() -> void:
 	_refresh_quest_type_availability()
 	_refresh_required_supplies()
 	_refresh_optional_supports(false)
-	_refresh_quest_details()
-	_refresh_interest_feedback()
+	_refresh_offer_summary()
 	_update_finish_button()
 
 func _refresh_offer_summary() -> void:
-	if _offer_summary == null: return
 	var preview := _create_selected_quest_preview()
 	if preview == null:
-		_clear_offer_summary()
+		_clear_preview()
 		return
+	_refresh_preparation(preview.quest_key)
+	var selected := _get_selected_preparation()
+	if selected != null:
+		preview.context["preparation"] = selected
 	_current_offer = QuestOfferPreview.create(preview, Manager.instance.quests)
 	var is_scout := preview.quest_key == SCOUT_QUEST_KEY
-	_offer_summary.visible = not is_scout
-	_offer_summary.text = "\n".join(_current_offer.lines)
-	_offer_summary.tooltip_text = tr("OFFER_ESTIMATE_HINT")
+	offer_summary.visible = not is_scout
 	scout_schedule.visible = is_scout
-	if scout_schedule.visible:
+	if is_scout:
+		_set_details("")
 		scout_survey.set_offer(_current_offer, _get_target_selector().get_scout_distance(preview.location))
 		_on_scout_departure_selected(scout_departure.selected)
+	else:
+		offer_summary.set_offer(_current_offer, _get_role_display_name(_current_offer.required_role))
+		_refresh_quest_details(preview, _current_offer)
 
-func _clear_offer_summary() -> void:
+func _clear_preview() -> void:
 	_current_offer = null
-	_offer_summary.hide()
+	_refresh_preparation("")
+	offer_summary.hide()
 	scout_schedule.hide()
+	_set_details("")
+
+func _on_preparation_toggled(_pressed: bool) -> void:
+	_refresh_offer_summary()
+
+func _get_selected_preparation() -> ItemInfo:
+	return _preparation_item if use_preparation.button_pressed else null
+
+func _refresh_preparation(quest_key: String) -> void:
+	var item := Preparation.for_quest(quest_key)
+	var inventory := _get_player_inventory()
+	var count := inventory.get_count(item) if inventory != null and item != null else 0
+	if _preparation_item != item or count <= 0:
+		use_preparation.set_pressed_no_signal(false)
+	_preparation_item = item
+	preparation_row.visible = count > 0
+	if preparation_row.visible:
+		use_preparation.text = tr("ALCHEMY_PREP_TAKE") % [item.get_display_name(), count]
+		use_preparation.tooltip_text = item.get_description()
+		preparation_effect.text = item.get_description()
 
 func _departs_at_dawn() -> bool:
 	return scout_departure.get_selected_id() == ScoutDeparture.DAWN
@@ -373,9 +390,8 @@ func _apply_scouting_request() -> void:
 	var selector := _get_target_selector()
 	var grid := selector.get_grid()
 	if grid == null:
-		_clear_offer_summary()
+		_clear_preview()
 		_update_finish_button()
-		_set_details("")
 		_set_status(tr("QUEST_CREATION_NO_SCOUTING_AVAILABLE"))
 		return
 
@@ -385,9 +401,8 @@ func _apply_scouting_request() -> void:
 		_get_requested_scout_distance()
 	)
 	if scout_location == null:
-		_clear_offer_summary()
+		_clear_preview()
 		_update_finish_button()
-		_set_details("")
 		_set_status(tr("QUEST_CREATION_NO_SCOUTING_AVAILABLE"))
 		return
 
@@ -401,28 +416,25 @@ func _apply_scouting_request() -> void:
 	quest_type.add_item(_get_quest_type_label(SCOUT_QUEST_KEY))
 	quest_type.set_item_metadata(0, SCOUT_QUEST_KEY)
 	quest_type.select(0)
-	_refresh_minimum_rank_options()
+	_refresh_minimum_rank_range()
 	_refresh_quest_type_availability()
 	_refresh_required_supplies()
 	_refresh_optional_supports(true)
-	_refresh_quest_details()
-	_refresh_interest_feedback()
+	_refresh_offer_summary()
 	_update_finish_button()
 
 func on_enter() -> void:
 	_reset_ui()
+	$MarginContainer/Scroll.scroll_vertical = 0
 	_connect_finish_button()
 	_connect_player_currency_signal()
 	_refresh_reward_offer_limit()
 	if scout_only:
 		_apply_scouting_request()
-		if window != null:
-			window.request_fit_to_content();
 		return
 	if forced_interaction != null:
 		_apply_forced_interaction()
-		if window != null:
-			window.request_fit_to_content();
+		_apply_opening_timber_default()
 		return
 
 	quest_location.disabled = false;
@@ -435,15 +447,30 @@ func on_enter() -> void:
 		_add_location_option(hex)
 
 	if quest_location.item_count > 0:
-		quest_location.select(0)
-		_on_location_selected(0);
+		if not _apply_opening_timber_default():
+			quest_location.select(0)
+			_on_location_selected(0)
 	else:
 		_set_status(tr("QUEST_CREATION_NO_AVAILABLE_QUESTS"))
 		_on_location_selected(-1);
-	_refresh_interest_feedback()
 
-	if window != null:
-		window.request_fit_to_content();
+func _apply_opening_timber_default() -> bool:
+	var woods := Manager.instance.campaign.get_opening_timber_target()
+	if woods == null:
+		return false
+	for index in quest_location.item_count:
+		if quest_location.get_item_metadata(index) != woods:
+			continue
+		if quest_location.selected != index or _current_offer == null:
+			quest_location.select(index)
+			_on_location_selected(index)
+		if _get_quest_type_key(quest_type.selected) != "harvest":
+			select_commission_type("harvest")
+		if _get_quest_type_key(quest_type.selected) == "harvest" and _current_offer != null and _current_offer.minimum_crew_offer > 0:
+			reward_offer_spin_box.value = _current_offer.minimum_crew_offer
+		return true
+	return false
+
 
 func _create_quest() -> void:
 	var location_idx: int = quest_location.selected
@@ -474,11 +501,13 @@ func _create_quest() -> void:
 		minimum_rank_override,
 		quest_rank_experience,
 		_selected_support_ids,
-		_get_player_inventory()
+		_get_player_inventory(),
+		{},
+		_get_selected_preparation()
 	)
 	if not result.success:
-		_set_status(tr(result.message_key))
 		_update_finish_button()
+		_set_status(tr(result.message_key))
 		return
 
 	quest_created.emit(result.quest);
@@ -518,49 +547,34 @@ func _select_first_creatable_quest_type(objective: QuestObjective) -> void:
 	if quest_type.item_count > 0:
 		quest_type.select(0)
 
-func _refresh_minimum_rank_options() -> void:
-	if minimum_rank_option == null:
-		return
-
-	var previous_rank := _get_minimum_rank_override()
-	minimum_rank_option.clear()
+func _refresh_minimum_rank_range() -> void:
 	var selected := _get_selected_quest_type_and_objective()
-	var objective := selected.objective
-	var quest_type_key := selected.quest_type
-	if quest_type_key == SCOUT_QUEST_KEY:
-		for rank_index in range(int(AdventurerRank.Rank.F), int(AdventurerRank.get_max_rank()) + 1):
-			var rank := AdventurerRank.clamp_rank(rank_index)
-			minimum_rank_option.add_item(AdventurerRank.get_display_name(rank))
-			minimum_rank_option.set_item_metadata(minimum_rank_option.item_count - 1, int(rank))
-		minimum_rank_option.disabled = false
-		_select_minimum_rank(previous_rank)
-		return
+	var minimum := -1
+	if selected.quest_type == SCOUT_QUEST_KEY:
+		minimum = AdventurerRank.Rank.F
+	elif selected.objective != null and not selected.quest_type.is_empty():
+		minimum = selected.objective.get_quest_minimum_rank(selected.quest_type)
+	_set_minimum_rank_range(minimum)
 
-	if objective == null or quest_type_key == "":
-		minimum_rank_option.disabled = true
-		return
+func _set_minimum_rank_range(minimum: int) -> void:
+	var previous_rank := _get_minimum_rank_override()
+	_minimum_rank_available = minimum >= 0
+	var first_rank := maxi(minimum, AdventurerRank.Rank.F)
+	var last_rank := int(AdventurerRank.get_max_rank()) if _minimum_rank_available else first_rank
+	var adjustable := last_rank > first_rank
+	minimum_rank_slider.set_block_signals(true)
+	minimum_rank_slider.min_value = first_rank
+	minimum_rank_slider.max_value = last_rank
+	minimum_rank_slider.set_value_no_signal(clampi(previous_rank, first_rank, last_rank))
+	minimum_rank_slider.set_block_signals(false)
+	minimum_rank_slider.tick_count = last_rank - first_rank + 1 if adjustable else 0
+	minimum_rank_slider.editable = adjustable
+	minimum_rank_slider.focus_mode = Control.FOCUS_ALL if adjustable else Control.FOCUS_NONE
+	_update_minimum_rank_label()
 
-	var profile_minimum := objective.get_quest_minimum_rank(quest_type_key)
-	for rank_index in range(int(profile_minimum), int(AdventurerRank.get_max_rank()) + 1):
-		var rank := AdventurerRank.clamp_rank(rank_index)
-		minimum_rank_option.add_item(AdventurerRank.get_display_name(rank))
-		minimum_rank_option.set_item_metadata(minimum_rank_option.item_count - 1, int(rank))
-
-	minimum_rank_option.disabled = minimum_rank_option.item_count == 0
-	if minimum_rank_option.item_count > 0:
-		_select_minimum_rank(previous_rank)
-
-func _select_minimum_rank(preferred_rank: int) -> void:
-	if minimum_rank_option == null or minimum_rank_option.item_count == 0:
-		return
-
-	var fallback_index := 0
-	for i in minimum_rank_option.item_count:
-		var rank := int(minimum_rank_option.get_item_metadata(i))
-		if preferred_rank >= 0 and rank >= preferred_rank:
-			minimum_rank_option.select(i)
-			return
-	minimum_rank_option.select(fallback_index)
+func _update_minimum_rank_label() -> void:
+	var rank := _get_minimum_rank_override()
+	minimum_rank_label.text = AdventurerRank.get_display_name(AdventurerRank.clamp_rank(rank)) if rank >= 0 else "—"
 
 func _refresh_quest_type_availability() -> void:
 	var location_idx: int = quest_location.selected
@@ -636,7 +650,6 @@ func _refresh_active_quests_for_location(location: HexBase) -> void:
 		return
 	if Manager.instance == null or Manager.instance.quests == null or location == null:
 		active_quests_section.visible = false
-		_request_window_refit()
 		return
 
 	var quests := Manager.instance.quests.get_commissions_for_location(location)
@@ -652,7 +665,6 @@ func _refresh_active_quests_for_location(location: HexBase) -> void:
 			quest.completed.connect(completed_callable, CONNECT_ONE_SHOT)
 
 	active_quests_section.visible = not active_quests_list.get_children().is_empty()
-	_request_window_refit()
 
 func _create_active_quest_row(quest: Quest) -> Control:
 	var card := QuestActiveCardUI.new()
@@ -720,7 +732,6 @@ func _refresh_required_supplies() -> void:
 		has_visible_supplies = true
 
 	quest_supplies.visible = has_visible_supplies
-	_request_window_refit()
 
 func _build_supply_tooltip(item: ItemInfo, required_amount: int) -> String:
 	if item == null:
@@ -741,16 +752,6 @@ func _get_selected_required_supply_effect(item: ItemInfo) -> String:
 	var profile := _get_selected_profile()
 	return profile.get_required_supply_effect(item) if profile != null else ""
 
-func _request_window_refit() -> void:
-	if not is_inside_tree() or window == null or not window.is_inside_tree():
-		return
-
-	if window.visible:
-		if window.has_method("request_fit_to_content"):
-			window.request_fit_to_content(2)
-		else:
-			window.call_deferred("_fit_to_content")
-
 func _set_detail_value(label: Label, container: Control, message: String) -> bool:
 	if label == null or container == null:
 		return false
@@ -760,50 +761,31 @@ func _set_detail_value(label: Label, container: Control, message: String) -> boo
 	container.visible = should_show
 	return should_show
 
-func _clear_reward_preview() -> void:
-	if reward_items == null:
-		return
-	for child in reward_items.get_children():
+func _set_reward_preview(preview: Array[RewardPreview]) -> bool:
+	var index := 0
+	for entry in preview:
+		if entry.item == null or entry.maximum <= 0:
+			continue
+		var slot: ContentSlotUI
+		if index < reward_items.get_child_count():
+			slot = reward_items.get_child(index)
+		else:
+			slot = ItemPreview.create(null, 1, slot_size, packed_slot)
+			reward_items.add_child(slot)
+		_set_reward_slot(slot, entry.item, entry.minimum, entry.maximum)
+		index += 1
+
+	for child_index in range(reward_items.get_child_count() - 1, index - 1, -1):
+		var child := reward_items.get_child(child_index)
 		reward_items.remove_child(child)
 		child.queue_free()
-
-func _set_reward_preview(preview: Array[RewardPreview]) -> bool:
-	_clear_reward_preview()
-	if reward_box == null or reward_items == null:
-		return false
-
-	var has_rewards := false
-	for entry in preview:
-		var item := entry.item
-		if item == null:
-			continue
-
-		var min_amount := entry.minimum
-		var max_amount := entry.maximum
-		if max_amount <= 0:
-			continue
-		var slot := _create_reward_slot()
-		reward_items.add_child(slot)
-
-		_set_reward_slot(slot, item, min_amount, max_amount)
-		has_rewards = true
-
-	if reward_text_label != null:
-		reward_text_label.text = ""
-		reward_text_label.visible = false
-
-	reward_box.visible = has_rewards
-	return has_rewards
-
-func _create_reward_slot() -> ContentSlotUI:
-	return ItemPreview.create(null, 1, slot_size, packed_slot)
+	reward_box.visible = index > 0
+	return reward_box.visible
 
 func _set_reward_slot(slot: ContentSlotUI, item: ItemInfo, min_amount: int, max_amount: int) -> void:
 	var range_text := _format_reward_range(min_amount, max_amount)
-	var count := maxi(1, max_amount)
-	slot.visible = true
-	slot.set_content(ContentSlotResource.new(count, item, count, true, false))
-	slot.redraw()
+	if slot.contentSlot == null or slot.contentSlot.get_content() != item or slot.contentSlot.count != max_amount:
+		slot.set_content(ContentSlotResource.new(max_amount, item, max_amount, true, false))
 	if slot.counter != null:
 		slot.counter.visible = true
 		slot.counter.text = range_text
@@ -821,87 +803,33 @@ func _set_details(
 	duration: String = "",
 	risk: String = "",
 	reward_preview: Array[RewardPreview] = [],
-	context: String = ""
+	context: String = "",
+	risk_key: String = ""
 ) -> void:
-	var has_description := false
-	if description_label != null:
-		description_label.text = description
-		has_description = description != ""
-		description_label.visible = has_description
+	var has_description := not description.is_empty()
+	description_label.text = description
+	description_label.visible = has_description
 
 	var has_duration := _set_detail_value(duration_label, duration_box, duration)
 	var has_risk := _set_detail_value(risk_label, risk_box, risk)
+	risk_icon.texture = RISK_ICONS.get(risk_key)
+	risk_icon.visible = risk_icon.texture != null
 	var has_reward := _set_reward_preview(reward_preview)
-	var has_context := _set_detail_value(context_label, context_box, context)
-	var has_detail_meta := has_duration or has_risk or has_reward
-
-	if description_top_divider != null:
-		description_top_divider.visible = has_description
-	if details_divider != null:
-		details_divider.visible = has_description
-	if meta_row != null:
-		meta_row.visible = has_detail_meta
-
-	var has_details := has_description or has_detail_meta or has_context
-	if details_panel != null:
-		details_panel.visible = has_details
-	_request_window_refit()
+	if context_label.text != context:
+		context_toggle.set_pressed_no_signal(false)
+		context_label.text = context
+	context_toggle.visible = not context.is_empty()
+	context_box.visible = context_toggle.visible and context_toggle.button_pressed
+	description_row.visible = has_description or context_toggle.visible
+	meta_row.visible = has_duration or has_risk or has_reward
+	details_divider.visible = description_row.visible and meta_row.visible
+	details_panel.visible = description_row.visible or meta_row.visible
 
 func _set_status(message: String) -> void:
 	if status_label == null:
 		return
 	status_label.text = message
 	status_label.visible = message != ""
-	_request_window_refit()
-
-func _set_interest_feedback(message: String) -> void:
-	if interest_label == null:
-		return
-	interest_label.text = message
-	interest_label.visible = message != ""
-	if message.is_empty(): _clear_offer_summary()
-	_request_window_refit()
-
-func _refresh_interest_feedback() -> void:
-	if _get_quest_type_key(quest_type.selected) == SCOUT_QUEST_KEY:
-		interest_label.hide()
-		_refresh_offer_summary()
-		_request_window_refit()
-		return
-	var interested_count := _get_interested_npc_count()
-	if interested_count < 0:
-		_set_interest_feedback("")
-		return
-
-	var availability_text := ""
-	if interested_count == 0:
-		availability_text = tr("QUEST_CREATION_INTEREST_NONE")
-	elif interested_count == 1:
-		availability_text = tr("QUEST_CREATION_INTEREST_ONE")
-	else:
-		availability_text = tr("QUEST_CREATION_INTEREST_COUNT") % [interested_count]
-
-	var role_label := _get_role_display_name(_get_selected_required_role())
-	var highlighted_role := "[b][color=#dbb775]%s[/color][/b]" % [role_label]
-	var requirement_text := tr("QUEST_CREATION_REQUIRED_PROFESSION") % [highlighted_role]
-	_set_interest_feedback("%s\n%s" % [requirement_text, availability_text])
-	_refresh_offer_summary()
-
-func _get_selected_required_role() -> String:
-	var location_idx := quest_location.selected
-	var quest_type_idx := quest_type.selected
-	if location_idx < 0 or quest_type_idx < 0:
-		return ""
-	var location := quest_location.get_item_metadata(location_idx) as HexBase
-	var quest_type_key := _get_quest_type_key(quest_type_idx)
-	if location == null or quest_type_key == "":
-		return ""
-	if Manager.instance != null and Manager.instance.hub != null:
-		return Manager.instance.hub.get_required_role_for_quest(_create_selected_quest_preview())
-	if quest_type_key == SCOUT_QUEST_KEY:
-		return "hunter"
-	var profile := _get_selected_profile()
-	return profile.get_required_role() if profile != null else ""
 
 func _get_role_display_name(role: String) -> String:
 	if role == "":
@@ -921,42 +849,23 @@ func _get_selected_required_supplies() -> Dictionary[ItemInfo, int]:
 
 	return objective.get_required_supplies(quest_type_key)
 
-func _refresh_quest_details() -> void:
-	var selected := _get_selected_quest_type_and_objective()
-	var objective := selected.objective
-	var quest_type_key := selected.quest_type
-	if quest_type_key == SCOUT_QUEST_KEY:
+func _refresh_quest_details(preview: Quest, offer: QuestOfferPreview) -> void:
+	var objective := preview.get_objective()
+	if objective == null:
 		_set_details("")
 		return
-	if objective == null or quest_type_key == "":
-		_set_details("")
-		return
-	if duration_title != null:
-		duration_title.text = tr("QUEST_DETAIL_DURATION_LABEL")
-
-	var description := objective.get_quest_profile_description(quest_type_key)
-
-	var duration_text := ""
-	var preview := _create_selected_quest_preview()
-	var duration := objective.get_effective_quest_duration(preview, 0.0)
-	if duration > 0.0:
-		duration_text = tr("QUEST_DETAIL_DURATION") % [ceil(duration)]
-
-	var risk_text := ""
-	var risk := objective.get_quest_profile_risk(quest_type_key)
-	if risk != "":
-		risk_text = risk
-	if preview != null:
-		var effective_risk_key := preview.get_effective_risk_key()
-		var preview_profile := preview.get_profile()
-		if effective_risk_key != "" and preview_profile != null and effective_risk_key != preview_profile.risk_key:
-			var effective_risk := tr(effective_risk_key)
-			if effective_risk != effective_risk_key:
-				risk_text = effective_risk
-
-	var reward_preview := objective.get_quest_profile_reward_preview(quest_type_key)
-	var context_text := objective.get_quest_context_label(quest_type_key)
-	_set_details(description, duration_text, risk_text, reward_preview, context_text)
+	var risk_key := preview.get_effective_risk_key()
+	var risk_text := tr(risk_key)
+	if risk_key.is_empty() or risk_text == risk_key:
+		risk_text = objective.get_quest_profile_risk(preview.quest_key)
+	_set_details(
+		objective.get_quest_profile_description(preview.quest_key),
+		tr("QUEST_DETAIL_DURATION") % ceili(offer.work_seconds) if offer.work_seconds > 0 else "",
+		risk_text,
+		offer.rewards,
+		objective.get_quest_context_label(preview.quest_key),
+		risk_key
+	)
 
 func _get_selected_objective() -> QuestObjective:
 	var selected := _get_selected_quest_type_and_objective()
@@ -995,7 +904,6 @@ func _clear_optional_supports() -> void:
 	_clear_support_rows()
 	if quest_support != null:
 		quest_support.visible = false
-	_request_window_refit()
 
 func _clear_support_rows() -> void:
 	if support_options == null:
@@ -1048,7 +956,6 @@ func _refresh_optional_supports(reset_defaults: bool = false) -> void:
 		row.selection_changed.connect(_on_support_selection_changed)
 
 	quest_support.visible = support_options.get_child_count() > 0
-	_request_window_refit()
 
 func _get_support_selection_context_key() -> String:
 	var location_idx := quest_location.selected
@@ -1067,7 +974,16 @@ func _get_available_support_provider_count(definition: QuestSupportDefinition) -
 	if Manager.instance == null or Manager.instance.quests == null:
 		return 0
 	var preview := _create_selected_quest_preview()
+	if preview != null:
+		var ids := preview.get_selected_support_ids()
+		if not ids.has(str(definition.id)):
+			ids.append(str(definition.id))
+			preview.set_selected_support_ids(ids)
 	return Manager.instance.quests.get_available_support_provider_count(preview, definition)
+
+func _refresh_support_availability() -> void:
+	for row: QuestSupportRowUI in support_options.get_children():
+		row.set_available_provider_count(_get_available_support_provider_count(row.definition))
 
 func _on_support_selection_changed(definition: QuestSupportDefinition, selected: bool) -> void:
 	if definition == null:
@@ -1077,8 +993,8 @@ func _on_support_selection_changed(definition: QuestSupportDefinition, selected:
 		_selected_support_ids.append(support_id)
 	elif not selected:
 		_selected_support_ids.erase(support_id)
-	_refresh_quest_details()
-	_request_window_refit()
+	_refresh_support_availability()
+	_refresh_offer_summary()
 
 func _get_selected_quest_type_and_objective() -> QuestSelection:
 	var selection := QuestSelection.new()
@@ -1160,33 +1076,13 @@ func _get_reward_offer_amount() -> int:
 	return maxi(0, roundi(reward_offer_spin_box.value))
 
 func _get_minimum_rank_override() -> int:
-	if minimum_rank_option == null or minimum_rank_option.selected < 0:
-		return -1
-	return int(minimum_rank_option.get_item_metadata(minimum_rank_option.selected))
+	return int(minimum_rank_slider.value) if _minimum_rank_available else -1
 
 func _has_reward_budget() -> bool:
 	var player := _get_player()
 	if Manager.instance != null and Manager.instance.hub != null:
 		return Manager.instance.hub.currency >= _get_reward_offer_amount()
 	return player != null and player.currency >= _get_reward_offer_amount()
-
-func _get_interested_npc_count() -> int:
-	if Manager.instance == null or Manager.instance.quests == null:
-		return -1
-	var location_idx: int = quest_location.selected
-	var quest_type_idx: int = quest_type.selected
-	if location_idx < 0 or quest_type_idx < 0:
-		return -1
-	var location := quest_location.get_item_metadata(location_idx) as HexBase
-	var quest_type_key := _get_quest_type_key(quest_type_idx)
-	if location == null or quest_type_key == "":
-		return -1
-	return Manager.instance.quests.get_available_npcs_for_quest(
-		location,
-		quest_type_key,
-		_get_reward_offer_amount(),
-		_get_minimum_rank_override()
-	).size()
 
 func _get_posting_service() -> QuestPostingService:
 	var quest_manager := Manager.instance.quests if Manager.instance != null else null
@@ -1236,7 +1132,7 @@ func _set_creation_controls_visible(controls_visible: bool) -> void:
 	if minimum_rank_row != null:
 		minimum_rank_row.visible = controls_visible and not scout_only
 	if reward_offer_row != null:
-		reward_offer_row.visible = controls_visible and not scout_only
+		reward_offer_row.visible = controls_visible
 	if actions_row != null:
 		actions_row.visible = controls_visible
 	if window != null and not scout_only:
@@ -1306,11 +1202,12 @@ func _create_scout_quest(location: HexBase, reward_amount: int) -> void:
 		scout_rank_experience,
 		no_supports,
 		_get_player_inventory(),
-		scout_context
+		scout_context,
+		_get_selected_preparation()
 	)
 	if not result.success:
-		_set_status(tr(result.message_key))
 		_update_finish_button()
+		_set_status(tr(result.message_key))
 		return
 	quest_created.emit(result.quest)
 	if window != null:

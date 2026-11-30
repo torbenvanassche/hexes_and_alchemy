@@ -162,12 +162,6 @@ func _gui_input(_event: InputEvent) -> void:
 		controller_activate()
 		accept_event()
 		return
-	if _event is InputEventMouseButton and _event.is_pressed() and _event.button_index == MOUSE_BUTTON_RIGHT && !contentSlot.has_content(null):
-		var mouse_position := get_global_mouse_position();
-		var context := ContextMenu.new([
-		])
-		add_child(context);
-		context.open(Vector2(mouse_position.x, mouse_position.y))
 
 func _on_drag_started() -> void:
 	pass;

@@ -1,5 +1,7 @@
 class_name Alchemist extends SettlementService
 
+const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
+
 @export_range(0, 100, 1) var enchantment_cost := 25
 
 signal services_changed()
@@ -8,6 +10,19 @@ func interact() -> void:
 	open_additional_ui_windows()
 
 func can_interact() -> bool:
+	return true
+
+func buy_preparation(item: ItemInfo) -> bool:
+	if item not in [Preparation.SALVE, Preparation.DRAUGHT] or Manager.instance == null:
+		return false
+	var hub := Manager.instance.hub
+	if hub == null or hub.stockpile == null or not hub.reserve_currency(item.get_buy_value()):
+		return false
+	var order: Dictionary[ItemInfo, int] = {item: 1}
+	if hub.deposit_items(order).is_empty():
+		hub.add_currency(item.get_buy_value())
+		return false
+	services_changed.emit()
 	return true
 
 func get_adventurers() -> Array[NPC]:

@@ -38,8 +38,21 @@ func sell_now(inventory: ContentGroup, content: Resource, quantity: int) -> bool
 		Manager.instance.hub.add_currency(unit_value * quantity)
 	elif Manager.instance != null and Manager.instance.player_instance != null:
 		Manager.instance.player_instance.currency += unit_value * quantity
+	if content == Manager.instance.campaign.get_blueprint():
+		restock_opening_blueprint()
 	_notify(tr("MARKET_SELL_SUCCESS") % [quantity, _get_display_name(content), unit_value * quantity])
 	return true
+
+func restock_opening_blueprint() -> void:
+	var campaign := Manager.instance.campaign
+	var market := campaign.get_destination("market") as Market
+	if market == null or not is_instance_valid(market.buy_inventory):
+		return
+	if campaign.get_foundation() != null or campaign.settlement.has_service(&"Blacksmith"):
+		return
+	var blueprint := campaign.get_blueprint()
+	if market.buy_inventory.get_count(blueprint) == 0 and Manager.instance.hub.stockpile.get_count(blueprint) == 0:
+		market.buy_inventory.add(blueprint, 1)
 
 func buy_from_slot(source_slot: ContentSlotResource, destination_inventory: ContentGroup, quantity: int) -> bool:
 	if source_slot == null or destination_inventory == null or quantity <= 0:

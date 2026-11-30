@@ -11,6 +11,7 @@ func _ready() -> void:
 	_apply_buy_menu();
 
 func interact() -> void:
+	Manager.instance.market.restock_opening_blueprint()
 	DataManager.instance.get_scene_by_name("market_ui").queue(_open_window)
 	
 func can_interact() -> bool:

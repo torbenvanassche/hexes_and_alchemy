@@ -96,7 +96,26 @@ func show_tab(id: String) -> void:
 		_availability_gate.request()
 
 func show_board() -> void:
+	var request_id := selected_request
 	show_tab(active_tab)
+	if not request_id.is_empty() and InputManager.is_device(InputManager.InputDevice.CONTROLLER):
+		var return_to: Control = InputManager.controller_ui.find_focus_by_key(request_list, VillageRequestNotice.focus_key(request_id))
+		if return_to != null:
+			return_to.grab_focus()
+		else:
+			$Layout/Tabs/Village.grab_focus()
+
+func handle_ui_back() -> bool:
+	if not selected_request.is_empty():
+		show_board()
+		return true
+	if active_tab == "guild" and _expanded_commission != null:
+		var commission := _expanded_commission
+		_show_commission_details(commission, false)
+		if InputManager.is_device(InputManager.InputDevice.CONTROLLER):
+			_commission_rows[commission].details_button.grab_focus()
+		return true
+	return false
 
 func show_request(id: String) -> void:
 	var regional := Manager.instance.regional
@@ -108,6 +127,19 @@ func show_request(id: String) -> void:
 	request_details.select_request(id)
 	scroll.scroll_vertical = 0
 	_refresh_requests()
+	if InputManager.is_device(InputManager.InputDevice.CONTROLLER):
+		back_button.grab_focus()
+
+func show_commission(commission: Quest) -> void:
+	show_tab("guild")
+	var row: QuestListItemUI = _commission_rows.get(commission)
+	if row == null: return
+	_show_commission_details(commission, true)
+	if not is_visible_in_tree(): await visibility_changed
+	await get_tree().process_frame
+	if _expanded_commission == commission and is_instance_valid(row) and row.is_visible_in_tree():
+		scroll.ensure_control_visible(row)
+		row.details_button.grab_focus()
 
 func _refresh_requests() -> void:
 	if not is_node_ready() or SaveGames.is_loading: return

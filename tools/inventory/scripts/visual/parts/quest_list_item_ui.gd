@@ -12,12 +12,23 @@ signal details_requested(quest: Quest, expanded: bool)
 @onready var collect_button: Button = $Margin/Columns/Actions/CollectSlot/Collect
 @onready var details_panel: PanelContainer = $DetailsPanel
 @onready var summary_label: Label = $DetailsPanel/Content/Summary
+@onready var waiting_details: VBoxContainer = $DetailsPanel/Content/Waiting
+@onready var waiting_reason: Label = $DetailsPanel/Content/Waiting/Reason
+@onready var waiting_next_step: Label = $DetailsPanel/Content/Waiting/NextStep
 @onready var detail_crew: Label = $DetailsPanel/Content/Facts/Crew
 @onready var detail_payment: Label = $DetailsPanel/Content/Facts/Payment
 @onready var detail_risk: Label = $DetailsPanel/Content/Facts/Risk
+@onready var pay_controls: HFlowContainer = $DetailsPanel/Content/PayControls
+@onready var pay_total: SpinBox = $DetailsPanel/Content/PayControls/Offer/Total
+@onready var pay_cost: Label = $DetailsPanel/Content/PayControls/Cost
+@onready var raise_pay_button: Button = $DetailsPanel/Content/PayControls/RaisePay
+@onready var pay_feedback: Label = $DetailsPanel/Content/PayFeedback
+@onready var withdraw_button: Button = $DetailsPanel/Content/Withdraw
 
 var quest: Quest
 var _refresh_gate: RefreshGate
+var _pay_current_total := -1
+var _pay_draft_total := 0
 
 func _ready() -> void:
 	if column_header:
@@ -36,6 +47,27 @@ func _ready() -> void:
 		details_requested.emit(quest, expanded)
 	)
 	collect_button.pressed.connect(func() -> void: quest.parse_reward())
+	var pay_field := pay_total.get_line_edit()
+	pay_field.tooltip_text = tr("COMMISSION_PAY_TOTAL")
+	pay_field.text_changed.connect(_preview_typed_pay)
+	pay_total.value_changed.connect(func(value: float) -> void: _update_pay_cost(roundi(value)))
+	raise_pay_button.pressed.connect(_raise_pay)
+	withdraw_button.pressed.connect(_withdraw_commission)
+	if Manager.instance != null and Manager.instance.hub != null:
+		var hub := Manager.instance.hub
+		hub.changed.connect(_queue_waiting_refresh)
+		hub.faction_activity_changed.connect(_queue_waiting_refresh)
+		hub.mapped_changed.connect(_queue_waiting_refresh)
+		var player := Manager.instance.player_instance
+		if is_instance_valid(player):
+			player.currency_amount_changed.connect(_queue_waiting_refresh)
+
+func _can_withdraw() -> bool:
+	return quest != null and quest.is_state(Quest.QuestState.WAITING) and quest.party.is_empty()
+
+func _withdraw_commission() -> void:
+	if _can_withdraw():
+		Manager.instance.quests.cancel_quest(quest)
 
 func setup(value: Quest) -> void:
 	quest = value
@@ -44,6 +76,10 @@ func setup(value: Quest) -> void:
 
 func _queue_refresh() -> void:
 	_refresh_gate.request()
+
+func _queue_waiting_refresh() -> void:
+	if details_panel.is_visible_in_tree() and _can_withdraw():
+		_queue_refresh()
 
 func refresh() -> void:
 	if quest == null or SaveGames.is_loading:
@@ -64,6 +100,9 @@ func set_expanded(expanded: bool) -> void:
 	details_panel.visible = expanded
 	if expanded:
 		_refresh_details()
+	else:
+		_pay_current_total = -1
+		pay_feedback.hide()
 
 func _refresh_details() -> void:
 	var complete := quest.is_state(Quest.QuestState.COMPLETE)
@@ -72,11 +111,70 @@ func _refresh_details() -> void:
 	if summary_label.text.is_empty() and profile != null:
 		summary_label.text = profile.get_description()
 	summary_label.visible = not summary_label.text.is_empty()
+	var waiting_status := Manager.instance.quests.get_waiting_commission_status(quest) if _can_withdraw() else PackedStringArray()
+	waiting_details.visible = not waiting_status.is_empty()
+	if waiting_details.visible:
+		waiting_reason.text = waiting_status[0]
+		waiting_next_step.text = waiting_status[1]
+		waiting_next_step.visible = not waiting_next_step.text.is_empty()
 	detail_crew.text = tr("QUEST_COMMISSION_CREW_DETAIL") % crew_label.text
 	detail_payment.text = tr("QUEST_PAYMENT_OFFERED") % quest.get_offered_currency_reward()
 	var risk_key := quest.get_effective_risk_key()
 	detail_risk.visible = not risk_key.is_empty()
 	detail_risk.text = tr("QUEST_DETAIL_RISK") % tr(risk_key) if detail_risk.visible else ""
+	_refresh_pay_controls()
+	withdraw_button.visible = _can_withdraw()
+
+func _refresh_pay_controls() -> void:
+	var limit := Manager.instance.quests.get_commission_pay_limit(quest) if _can_withdraw() else -1
+	var owner := get_viewport().gui_get_focus_owner()
+	var pay_had_focus := owner != null and pay_controls.is_ancestor_of(owner)
+	pay_controls.visible = limit >= 0
+	if not pay_controls.visible:
+		_pay_current_total = -1
+		if pay_had_focus: details_button.grab_focus()
+		return
+	var current := quest.get_offered_currency_reward()
+	if _pay_current_total != current or roundi(pay_total.max_value) != limit:
+		var draft := clampi(_pay_draft_total, current, limit) if _pay_current_total == current else current
+		_pay_current_total = current
+		pay_total.max_value = limit
+		pay_total.min_value = current
+		pay_total.set_value_no_signal(draft)
+		pay_total.get_line_edit().text = str(draft)
+		pay_total.editable = limit > current
+		pay_total.get_line_edit().focus_mode = Control.FOCUS_ALL if pay_total.editable else Control.FOCUS_NONE
+		_update_pay_cost(draft)
+	if pay_had_focus and not pay_total.editable: details_button.grab_focus()
+
+func _preview_typed_pay(text: String) -> void:
+	# Preview a draft before SpinBox clamps individual digits to its bounds.
+	_update_pay_cost(text.to_int() if text.is_valid_int() else _pay_current_total)
+
+func _update_pay_cost(total: int) -> void:
+	_pay_draft_total = total
+	var over_budget := total > roundi(pay_total.max_value)
+	var increase := maxi(0, total - _pay_current_total)
+	if not pay_total.editable:
+		pay_cost.text = tr("COMMISSION_PAY_NO_BUDGET")
+	elif over_budget:
+		pay_cost.text = tr("COMMISSION_PAY_NOT_ENOUGH")
+	else:
+		pay_cost.text = tr("COMMISSION_PAY_ADDITIONAL_COST") % increase
+	raise_pay_button.disabled = not pay_total.editable or increase == 0 or over_budget
+
+func _raise_pay() -> void:
+	var had_focus := raise_pay_button.has_focus()
+	var error := Manager.instance.quests.raise_commission_pay(quest, _pay_draft_total)
+	pay_feedback.text = tr("COMMISSION_PAY_UPDATED") % quest.get_offered_currency_reward() if error.is_empty() else tr(error)
+	pay_feedback.theme_type_variation = &"StatusSuccessLabel" if error.is_empty() else &"StatusWarningLabel"
+	pay_feedback.show()
+	refresh()
+	if had_focus and (raise_pay_button.disabled or not raise_pay_button.is_visible_in_tree()):
+		if pay_controls.is_visible_in_tree() and pay_total.editable:
+			pay_total.get_line_edit().grab_focus()
+		else:
+			details_button.grab_focus()
 
 static func get_title(commission: Quest) -> String:
 	var profile := commission.get_profile()

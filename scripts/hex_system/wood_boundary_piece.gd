@@ -10,17 +10,19 @@ func _ready() -> void:
 	# Match collision to the imported piece in local units, including import scales.
 	var mesh := $Model.find_child("fence_wood_straight_gate" if is_gate else "fence_wood_straight", true, false) as MeshInstance3D
 	if mesh == null: return
+	if not is_gate:
+		# Use the imported pillar and rail geometry directly. A box from the
+		# mesh AABB can miss the posts when the GLB has nested transforms.
+		mesh.create_trimesh_collision()
+		return
 	var bounds: AABB = global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
 	var body := StaticBody3D.new()
 	add_child(body)
-	if is_gate:
-		var post_width := bounds.size.z * 0.16
-		for side: float in [-1.0, 1.0]:
-			var center := bounds.get_center()
-			center.z += side * (bounds.size.z - post_width) * 0.5
-			_add_box(body, center, Vector3(bounds.size.x, bounds.size.y, post_width))
-	else:
-		_add_box(body, bounds.get_center(), bounds.size)
+	var post_width := bounds.size.z * 0.16
+	for side: float in [-1.0, 1.0]:
+		var center := bounds.get_center()
+		center.z += side * (bounds.size.z - post_width) * 0.5
+		_add_box(body, center, Vector3(bounds.size.x, bounds.size.y, post_width))
 
 func _add_box(body: StaticBody3D, center: Vector3, dimensions: Vector3) -> void:
 	var collision := CollisionShape3D.new()

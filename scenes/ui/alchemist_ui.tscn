@@ -57,10 +57,27 @@ layout_mode = 2
 text = "ALCHEMIST_SERVICES_DESCRIPTION"
 autowrap_mode = 2
 
-[node name="TopSeparator" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="2" unique_id=495775391]
+[node name="Preparations" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="2"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content/Preparations"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "ALCHEMY_PREP_SECTION"
+
+[node name="Salve" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content/Preparations"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Draught" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content/Preparations"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TopSeparator" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="3" unique_id=495775391]
 layout_mode = 2
 
-[node name="Services" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="3" unique_id=1785831329]
+[node name="Services" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="4" unique_id=1785831329]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 10
@@ -185,10 +202,10 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
 
-[node name="BottomSeparator" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="4" unique_id=1656816866]
+[node name="BottomSeparator" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="5" unique_id=1656816866]
 layout_mode = 2
 
-[node name="Feedback" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="5" unique_id=1444142276]
+[node name="Feedback" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/AlchemistUI/Margin/Content" index="6" unique_id=1444142276]
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 vertical_alignment = 1

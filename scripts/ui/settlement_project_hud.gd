@@ -4,54 +4,147 @@ extends PanelContainer
 
 @onready var step_label: Label = $Margin/Content/Step
 @onready var destination_label: Label = $Margin/Content/Destination
-@onready var project_button: Button = $Margin/Content/Actions/Project
-@onready var clear_button: Button = $Margin/Content/Actions/Clear
+@onready var primary_button: Button = $Margin/Content/Primary
 @onready var _edge_indicator: Control = $DestinationIndicator
 @onready var _edge_arrow: Node2D = $DestinationIndicator/Arrow
 
 const MARKER_SCENE := preload("res://scenes/hud/location_marker.tscn")
 const EDGE_MARGIN := 16.0
 const HUD_CLEARANCE := 8.0
+const OBJECTIVE_ACCENT := Color(0.85, 0.65, 0.43)
 
 var _marker: LocationMarker
+var _campaign: SettlementCampaign
+var _journal_scene: SceneInfo
+var _primary_action := ""
+var _has_guidance := false
+var _objective_key := ""
+var _highlight_pending := false
+var _highlight: Tween
+var _panel_style: StyleBoxFlat
+var _panel_rest_color: Color
+var _route_hex: HexBase
+var _waypoint_name := ""
 
 func _ready() -> void:
-	project_button.pressed.connect(_open_project)
-	clear_button.pressed.connect(func() -> void: Manager.instance.campaign.clear_destination())
+	_panel_style = get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	_panel_rest_color = _panel_style.border_color
+	add_theme_stylebox_override("panel", _panel_style)
+	primary_button.pressed.connect(_perform_primary_action)
+	minimum_size_changed.connect(_fit_height)
 	_connect_campaign.call_deferred()
 
 func _connect_campaign() -> void:
-	Manager.instance.campaign.changed.connect(_refresh)
-	Manager.instance.campaign.destination_changed.connect(_refresh)
+	_campaign = Manager.instance.campaign
+	_journal_scene = DataManager.instance.get_scene_by_name("hub_window")
 	_marker = MARKER_SCENE.instantiate() as LocationMarker
 	Manager.instance.add_child(_marker)
+	_campaign.changed.connect(_refresh)
+	_campaign.destination_changed.connect(_refresh)
 	_refresh()
 
-func _open_project() -> void:
-	if Manager.instance.player_instance != null:
-		Manager.instance.player_instance.toggle_hub_tab("projects")
+func _perform_primary_action() -> void:
+	if _campaign.can_perform_action(_primary_action):
+		_campaign.perform_action(_primary_action, false)
 
 func _refresh() -> void:
-	var campaign := Manager.instance.campaign
-	step_label.text = campaign.get_step_text()
-	clear_button.visible = is_instance_valid(campaign.destination)
+	var has_objective := _campaign.has_opening_objective()
+	var target := _campaign.destination if HexBase.is_location_mapped(_campaign.destination) else null
+	var objective_key := _campaign.get_opening_objective_key()
+	if objective_key != _objective_key:
+		_objective_key = objective_key
+		_highlight_pending = not objective_key.is_empty()
+	_has_guidance = has_objective or target != null
+	step_label.visible = has_objective
+	step_label.text = _campaign.get_step_text() if has_objective else ""
+	_primary_action = _campaign.get_primary_action() if has_objective else ""
+	var action_available := has_objective and _campaign.can_perform_action(_primary_action)
+	var already_marked := target != null and target == _campaign.get_destination(_primary_action)
+	primary_button.visible = action_available and not already_marked
+	if primary_button.visible:
+		primary_button.text = tr("CAMPAIGN_ACTION_%s" % _primary_action.to_upper())
+	_update_waypoint(true)
+	_update_visibility()
+	_update_distance()
 
 func _process(_delta: float) -> void:
-	if Manager.instance == null or Manager.instance.campaign == null or _marker == null:
+	if _has_guidance:
+		_update_visibility()
+	if not visible:
 		return
-	var campaign := Manager.instance.campaign
-	var has_destination := is_instance_valid(campaign.destination)
-	_marker.track(campaign.destination if has_destination else null)
-	destination_label.visible = has_destination
-	visible = has_destination
+	if destination_label.visible and _campaign.stage != SettlementCampaign.Stage.FIND_TIMBER and not HexBase.is_location_mapped(_campaign.destination):
+		_refresh()
+		return
+	_update_waypoint()
+	if not destination_label.visible:
+		return
+	_update_distance()
 	_update_destination_indicator()
-	if not has_destination:
-		clear_button.visible = false
+
+func _update_waypoint(force := false) -> void:
+	var target := _campaign.destination if HexBase.is_location_mapped(_campaign.destination) else null
+	var use_gate := _campaign.stage == SettlementCampaign.Stage.FIND_TIMBER and target == null
+	var player := Manager.instance.player_instance
+	var player_hex := player.get_hex() if use_gate and is_instance_valid(player) else null
+	if not force and player_hex == _route_hex:
+		return
+	_route_hex = player_hex
+	_waypoint_name = _campaign.destination_name
+	if use_gate:
+		target = _campaign.get_opening_gate(player_hex)
+		if HexBase.is_location_mapped(target):
+			_waypoint_name = tr("CAMPAIGN_DESTINATION_GATE")
+		else:
+			target = null
+		step_label.text = tr("CAMPAIGN_TIMBER_STEP_EXIT_VILLAGE") if target != null else _campaign.get_step_text()
+	_marker.track(target)
+	destination_label.visible = target != null
+	if target == null:
+		destination_label.text = ""
+		_edge_indicator.hide()
+
+func _update_visibility() -> void:
+	visible = _has_guidance and not SaveGames.is_loading and not _journal_is_open() and WorldPlacement.structure == null
+	if not visible:
+		_edge_indicator.hide()
+	elif _highlight_pending:
+		_highlight_pending = false
+		if _highlight != null:
+			_highlight.kill()
+		_set_highlight(1.0)
+		_highlight = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_highlight.tween_method(_set_highlight, 1.0, 0.0, 1.25)
+
+func _set_highlight(strength: float) -> void:
+	_panel_style.border_color = _panel_rest_color.lerp(OBJECTIVE_ACCENT, strength)
+	queue_redraw()
+	_edge_arrow.scale = Vector2.ONE * (1.0 + 0.22 * strength)
+	if is_instance_valid(_marker):
+		_marker.scale = Vector3.ONE * (1.0 + 0.22 * strength)
+
+func _fit_height() -> void:
+	size.y = get_combined_minimum_size().y
+
+func _journal_is_open() -> bool:
+	if _journal_scene == null:
+		return false
+	for instance: SceneInstance in _journal_scene.instances:
+		if is_instance_valid(instance.node) and SceneManager.is_visible(instance):
+			return true
+	return false
+
+func _update_distance() -> void:
+	var target := _marker.target
+	if not is_instance_valid(target):
 		return
 	var player := Manager.instance.player_instance
-	if player != null:
-		var distance := player.global_position.distance_to(campaign.destination.global_position)
-		destination_label.text = tr("CAMPAIGN_DESTINATION_DISTANCE") % [campaign.destination_name, ceili(distance)]
+	if is_instance_valid(player):
+		var distance := player.global_position.distance_to(target.global_position)
+		var text := tr("CAMPAIGN_DESTINATION_DISTANCE") % [_waypoint_name, ceili(distance)]
+		if destination_label.text != text:
+			destination_label.text = text
+	else:
+		destination_label.text = _waypoint_name
 
 func _update_destination_indicator() -> void:
 	var camera := get_viewport().get_camera_3d()
@@ -98,6 +191,8 @@ func _update_destination_indicator() -> void:
 func _find_edge_space(bounds: Rect2, preferred: Vector2, half_size: Vector2) -> Vector2:
 	var panels := edge_hud_panels.duplicate()
 	panels.append(self)
+	if is_instance_valid(InputManager.controller_ui):
+		panels.append(InputManager.controller_ui.get_hint_area())
 	var blocked: Array[Rect2] = []
 	var padding := half_size + Vector2.ONE * HUD_CLEARANCE
 	for panel: Control in panels:

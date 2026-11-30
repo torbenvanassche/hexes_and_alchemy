@@ -45,5 +45,10 @@ func _open_window(window_info: SceneInfo) -> void:
 			dep_ui.source_inventory = Manager.instance.hub.stockpile
 		elif Manager.instance.player_instance != null:
 			dep_ui.source_inventory = Manager.instance.player_instance.inventory
-	dep_ui.set_completion_action(completed.emit)
+	dep_ui.set_completion_action(_complete_delivery)
 	window_instance.on_enter.emit();
+
+func _complete_delivery() -> void:
+	completed.emit()
+	if window_instance != null and is_instance_valid(window_instance.node):
+		(window_instance.node as DraggableControl).close_window()

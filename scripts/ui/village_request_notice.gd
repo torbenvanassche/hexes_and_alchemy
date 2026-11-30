@@ -24,6 +24,10 @@ func setup(id: String, title: String, author: String, state: String, open_reques
 	title_label.text = title
 	author_label.text = author
 	state_label.text = state
+	view_button.set_meta("controller_focus_key", focus_key(id))
 	for label in [title_label, author_label, state_label]:
 		label.tooltip_text = label.text
 	view_button.pressed.connect(open_request.bind(id))
+
+static func focus_key(id: String) -> String:
+	return "request:" + id

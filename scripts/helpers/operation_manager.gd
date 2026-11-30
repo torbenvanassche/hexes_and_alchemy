@@ -70,8 +70,6 @@ func _on_quest_state_changed(_state: String, operation: HubOperation) -> void:
 	if operation.state == HubOperation.State.COMPLETE and operation.quest != null and not operation.reward_resolved and (
 		auto_resolve_completed_quests or not operation.quest.uses_guild_roster()
 	):
-		operation.reward_resolved = true
-		operation.quest.context["reward_resolved"] = true
 		operation.quest.parse_reward()
 	elif operation.state in [HubOperation.State.FAILED, HubOperation.State.CANCELLED] and operation.quest != null:
 		var reason_key := str(operation.quest.context.get("failure_reason_key", "OPERATION_RESULT_FAILED"))

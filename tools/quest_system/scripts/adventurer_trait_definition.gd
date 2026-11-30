@@ -6,6 +6,7 @@ extends Resource
 @export var job_score_modifiers: Dictionary[String, float] = {}
 @export var risk_score_modifiers: Dictionary[String, float] = {}
 @export var currency_reward_score_multiplier := 0.0
+@export var minimum_wage_bonus := 0
 
 func get_display_name() -> String:
 	if not translation_key_name.is_empty():

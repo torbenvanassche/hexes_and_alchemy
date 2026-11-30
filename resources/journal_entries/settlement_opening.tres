@@ -9,4 +9,4 @@ script = ExtResource("1_entry")
 id = "settlement_opening"
 title_key = "CAMPAIGN_FORGE_TITLE"
 body_key = "CAMPAIGN_JOURNAL_BODY"
-tasks = Array[Resource]([ExtResource("2_task"), ExtResource("3_timber")])
+tasks = Array[Resource]([ExtResource("3_timber"), ExtResource("2_task")])

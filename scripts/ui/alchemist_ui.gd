@@ -1,8 +1,11 @@
 class_name AlchemistUI extends PanelContainer
 
 const SERVICE_ROW := preload("res://scenes/ui/components/alchemist_service_row.tscn")
+const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
 
 @onready var currency_label: Label = $Margin/Content/Header/Currency
+@onready var salve_button: Button = $Margin/Content/Preparations/Salve
+@onready var draught_button: Button = $Margin/Content/Preparations/Draught
 @onready var patients: VBoxContainer = $Margin/Content/Services/TreatmentPanel/Margin/Content/Scroll/Rows
 @onready var patient_count: Label = $Margin/Content/Services/TreatmentPanel/Margin/Content/Header/Count
 @onready var patients_empty: Label = $Margin/Content/Services/TreatmentPanel/Margin/Content/Empty
@@ -23,6 +26,8 @@ func setup_interaction(interaction: Interaction) -> void:
 
 func _ready() -> void:
 	_refresh_gate = RefreshGate.new(self, _refresh)
+	salve_button.pressed.connect(_buy_preparation.bind(Preparation.SALVE))
+	draught_button.pressed.connect(_buy_preparation.bind(Preparation.DRAUGHT))
 	if Manager.instance != null and Manager.instance.hub != null and not Manager.instance.hub.changed.is_connected(_queue_refresh):
 		Manager.instance.hub.changed.connect(_queue_refresh)
 
@@ -39,6 +44,8 @@ func _refresh() -> void:
 	_clear_rows(relics)
 	var currency := _get_currency()
 	currency_label.text = tr("ALCHEMIST_CURRENCY") % currency
+	_refresh_preparation(salve_button, Preparation.SALVE, currency)
+	_refresh_preparation(draught_button, Preparation.DRAUGHT, currency)
 
 	var injury_count := 0
 	for npc: NPC in alchemist.get_adventurers():
@@ -104,6 +111,16 @@ func _get_enchantment_summary(item: EquipmentInfo) -> String:
 
 func _on_treat(npc: NPC, injury: AdventurerInjury) -> void:
 	_set_feedback(alchemist.treat_injury(npc, injury), "ALCHEMIST_TREATMENT_SUCCESS")
+
+func _refresh_preparation(button: Button, item: ItemInfo, currency: int) -> void:
+	button.text = tr("ALCHEMY_PREP_BUY") % [item.get_display_name(), item.get_buy_value()]
+	button.disabled = currency < item.get_buy_value()
+	button.tooltip_text = item.get_description()
+	if button.disabled:
+		button.tooltip_text += "\n" + tr("ALCHEMIST_NOT_ENOUGH_FUNDS")
+
+func _buy_preparation(item: ItemInfo) -> void:
+	_set_feedback(alchemist.buy_preparation(item), "ALCHEMY_PREP_BOUGHT")
 
 func _on_enchant(item: EquipmentInfo) -> void:
 	_set_feedback(alchemist.enchant_relic(item), "ALCHEMIST_ENCHANT_SUCCESS")

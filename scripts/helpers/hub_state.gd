@@ -22,6 +22,7 @@ var factions: Dictionary[StringName, FactionState] = {}
 var spots: Dictionary[Vector3i, SpotProgress] = {}
 var _mapping_update_queued := false
 var activity_log: Array[String] = []
+var alchemy_trial_completed := false
 @export_range(4, 64, 1) var max_activity_entries := 24
 
 func _ready() -> void:
@@ -188,16 +189,20 @@ func mark_operation(hex: HexBase, operation_type: String) -> void:
 	spot.mark_operation(operation_type)
 	changed.emit()
 
-func deposit_items(items: Dictionary[ItemInfo, int]) -> void:
+func deposit_items(items: Dictionary[ItemInfo, int]) -> Dictionary[ItemInfo, int]:
+	var deposited: Dictionary[ItemInfo, int] = {}
 	if stockpile == null:
-		return
+		return deposited
 	for item: ItemInfo in items.keys():
 		if item == null:
 			continue
 		var amount := maxi(0, int(items[item]))
 		if amount > 0:
-			stockpile.add(item, amount, true)
+			var added := amount - stockpile.add(item, amount, true)
+			if added > 0:
+				deposited[item] = added
 	changed.emit()
+	return deposited
 
 func adopt_inventory(source: ContentGroup) -> void:
 	if source == null or stockpile == null or source == stockpile:

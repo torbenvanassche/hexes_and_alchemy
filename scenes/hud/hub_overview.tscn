@@ -122,6 +122,23 @@ vertical_alignment = 1
 [node name="Rule" type="HSeparator" parent="Margin/Scroll/VBox"]
 layout_mode = 2
 
+[node name="Attention" type="VBoxContainer" parent="Margin/Scroll/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Header" type="Label" parent="Margin/Scroll/VBox/Attention"]
+layout_mode = 2
+theme_type_variation = &"SectionHeading"
+text = "JOURNAL_ATTENTION_TITLE"
+
+[node name="Rows" type="VBoxContainer" parent="Margin/Scroll/VBox/Attention"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Divider" type="HSeparator" parent="Margin/Scroll/VBox/Attention"]
+layout_mode = 2
+
 [node name="OperationsHeader" type="Label" parent="Margin/Scroll/VBox" unique_id=851288972]
 theme_type_variation = &"SectionHeading"
 layout_mode = 2

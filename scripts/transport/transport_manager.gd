@@ -42,6 +42,11 @@ func is_village_discovered(coord: Vector3i) -> bool:
 	var village := village_at(coord)
 	return village != null and not village.allows_player_construction and (village.get_parent() as HexBase).is_explored
 
+func get_discovered_market(coord: Vector3i) -> Node3D:
+	if not is_village_discovered(coord):
+		return null
+	return village_at(coord).get_node_or_null("Buildings/Market") as Node3D
+
 ## Decode old dictionary saves once; gameplay only sees typed records.
 func restore_saved_state(fields: Dictionary[String, Variant], codec: SaveCodec) -> void:
 	villages.clear()

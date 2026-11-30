@@ -169,12 +169,10 @@ func _show_error(message: String) -> void:
 	%Feedback.visible = not message.is_empty()
 
 func _locate() -> void:
-	var village := Manager.instance.transport.village_at(selected)
-	if village == null: return
+	var market := Manager.instance.transport.get_discovered_market(selected)
+	if market == null: return
 	var campaign := Manager.instance.campaign
-	campaign.destination = village.get_node("Buildings/Market")
-	campaign.destination_name = tr("SHIPMENT_VILLAGE_NAME")
-	campaign.destination_changed.emit()
+	if not campaign.track_destination(market, tr("SHIPMENT_VILLAGE_NAME")): return
 	var ancestor := get_parent()
 	while ancestor != null and not ancestor is DraggableControl: ancestor = ancestor.get_parent()
 	if ancestor is DraggableControl: ancestor.close_window(true)

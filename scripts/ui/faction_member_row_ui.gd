@@ -27,6 +27,7 @@ func setup(npc: NPC) -> void:
 		return
 	name_label.text = _get_npc_display_name(npc)
 	role_label.text = npc.get_role_label()
+	role_label.add_theme_color_override("font_color", npc.get_role_color())
 	rank_label.text = AdventurerRank.get_display_name(npc.rank)
 	rank_label.tooltip_text = npc.get_rank_progress_label()
 	injury_label.visible = not npc.active_injuries.is_empty()
@@ -34,6 +35,7 @@ func setup(npc: NPC) -> void:
 	injury_label.tooltip_text = npc.get_injuries_label()
 	injury_label.theme_type_variation = &"StatusDangerLabel"
 	details_button.tooltip_text = tr("PEOPLE_VIEW_PROFILE") % npc.get_display_name()
+	details_button.set_meta("controller_focus_key", "profile:%d" % npc.get_instance_id())
 	activity_label.text = _get_activity_label(npc)
 	name_label.tooltip_text = name_label.text
 	role_label.tooltip_text = "%s · %s" % [npc.get_profession_label(), role_label.text]

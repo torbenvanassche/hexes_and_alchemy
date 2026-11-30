@@ -1,18 +1,20 @@
 extends "res://scripts/gameplay/rotator.gd"
 
+var _door_body: StaticBody3D
+
 func _ready() -> void:
 	# Use the same rotating interaction as the stone gate, with a collider fitted
 	# to the wooden door. Children inherit its imported scale and hinge rotation.
 	var bounds: AABB = call("get_aabb")
-	var body := StaticBody3D.new()
-	body.name = "DoorBody"
+	_door_body = StaticBody3D.new()
+	_door_body.name = "DoorBody"
 	var collision := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = bounds.size.max(Vector3.ONE * 0.0002)
 	collision.shape = box
 	collision.position = bounds.get_center()
-	body.add_child(collision)
-	add_child(body)
+	_door_body.add_child(collision)
+	add_child(_door_body)
 	var trigger := Area3D.new()
 	trigger.name = "InteractionArea"
 	var trigger_shape := CollisionShape3D.new()
@@ -31,14 +33,24 @@ func _ready() -> void:
 	if village != null and village.gate_open:
 		at_max = true
 		_set_axis_rotation(deg_to_rad(max_angle))
+		_update_door_collision()
 
 func can_interact() -> bool:
 	return is_visible_in_tree() and not SaveGames.is_loading
 
 func interact() -> void:
 	super()
+	if at_max and tween != null and tween.is_running():
+		tween.finished.connect(_update_door_collision, CONNECT_ONE_SHOT)
+	else:
+		_update_door_collision()
 	var village := _get_village()
 	if village != null: village.gate_open = at_max
+
+func _update_door_collision() -> void:
+	# The swung door can still graze a traveller on the centreline.
+	# Keep the gate posts solid and clear the door once it is fully open.
+	_door_body.collision_layer = 0 if at_max else 1
 
 func open_for_traveller() -> bool:
 	if not at_max:

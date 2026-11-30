@@ -14,6 +14,9 @@ func _ready() -> void:
 	index_pressed.connect(_on_idx)
 
 func add(cmi: ContextMenuItem) -> void:
+	if cmi.submenu != null and cmi.submenu.menu_items.is_empty():
+		return
+
 	menu_items.append(cmi)
 	var idx: int = menu_items.size() - 1;
 	cmi.idx = idx;
@@ -35,4 +38,7 @@ func _on_close() -> void:
 	queue_free()
 
 func open(vec2: Vector2) -> void:
+	if menu_items.is_empty():
+		queue_free()
+		return
 	popup(Rect2(vec2, Vector2(item_size.x, item_size.y * menu_items.size())))

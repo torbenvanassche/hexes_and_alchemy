@@ -1,5 +1,21 @@
 class_name NpcInfo extends SceneInfo
 
+const DEFAULT_ROLE_COLOR := Color(0.90, 0.74, 0.46)
+const ROLE_COLORS := {
+	"pathfinder": Color(0.51, 0.80, 0.91),
+	"delver": Color(0.82, 0.65, 0.91),
+	"craftsperson": Color(0.94, 0.61, 0.54),
+	"tender": Color(0.66, 0.83, 0.56),
+}
+
+class QuestTerms extends RefCounted:
+	var minimum_pay := -1
+	var unpaid_score := 0.0
+	var pay_weight := 0.0
+
+	func score_at(pay: int) -> float:
+		return unpaid_score + pay * pay_weight
+
 @export var img: Texture;
 
 @export_group("Identity")
@@ -21,13 +37,14 @@ class_name NpcInfo extends SceneInfo
 @export var default_equipment: NpcEquipmentSlots
 
 @export_group("Quest Decisions")
-## A job the adventurer dislikes should require a more compelling reward offer.
+## Minimum personal pay for nearby, safe work. Short scouting trips can be volunteered.
+@export var minimum_quest_wage := 1
 @export var minimum_quest_score: float = 3.0
 @export var base_eligible_quest_score: float = 0.0
 @export var rank_experience_reward_weight: float = 1.0
-@export var offered_currency_reward_weight: float = 0.1
-@export var rank_surplus_weight: float = 0.5
-@export var distance_penalty_per_tile: float = 0.05
+@export var offered_currency_reward_weight: float = 0.75
+@export var rank_surplus_weight: float = 0.25
+@export var distance_penalty_per_tile: float = 0.12
 @export var preferred_job_score_bonus: float = 5.0
 @export var disliked_job_score_penalty: float = -4.0
 
@@ -45,6 +62,9 @@ func get_profession_display_name() -> String:
 
 func get_role_display_name() -> String:
 	return _translate_identity_label("NPC_ROLE", role, "NPC_ROLE_ADVENTURER")
+
+func get_role_color() -> Color:
+	return ROLE_COLORS.get(role, DEFAULT_ROLE_COLOR)
 
 func get_operation_roles() -> Array[String]:
 	return operation_roles.duplicate() if not operation_roles.is_empty() else ["adventurer"]
@@ -72,38 +92,47 @@ static func get_fallback_rank_experience_threshold(target_rank: AdventurerRank.R
 func get_move_speed(base_move_speed: float, current_rank: AdventurerRank.Rank) -> float:
 	return base_move_speed * AdventurerRank.get_speed_multiplier(current_rank, rank_move_speed_bonus_per_tier)
 
-func get_quest_score(
+func get_quest_terms(
 	quest: Quest,
 	current_rank: AdventurerRank.Rank,
 	distance_in_tiles: float,
 	active_traits: Array[AdventurerTraitDefinition]
-) -> float:
-	if quest == null:
-		return 0.0
+) -> QuestTerms:
+	var terms := QuestTerms.new()
 	var minimum_rank := quest.get_minimum_rank()
-	var score := base_eligible_quest_score
-	score += float(quest.get_rank_experience_reward()) * rank_experience_reward_weight
-	score += float(quest.get_offered_currency_reward()) * offered_currency_reward_weight
-	score += maxf(0.0, float(int(current_rank) - int(minimum_rank))) * rank_surplus_weight
-	score -= maxf(0.0, distance_in_tiles) * distance_penalty_per_tile
+	terms.unpaid_score = base_eligible_quest_score
+	terms.unpaid_score += minf(2.0, float(quest.get_rank_experience_reward())) * rank_experience_reward_weight
+	terms.unpaid_score += maxf(0.0, float(int(current_rank) - int(minimum_rank))) * rank_surplus_weight
+	terms.unpaid_score -= maxf(0.0, distance_in_tiles) * distance_penalty_per_tile
+	terms.pay_weight = offered_currency_reward_weight
+	var wage := minimum_quest_wage if quest.quest_key != "scout" else 0
+	wage += floori(distance_in_tiles / 8.0)
 	var job_keys := _get_quest_job_keys(quest)
-	for job_key: String in job_keys:
-		if preferred_jobs.has(job_key):
-			score += preferred_job_score_bonus
-		if disliked_jobs.has(job_key):
-			score += disliked_job_score_penalty
+	if job_keys.any(func(key: String) -> bool: return preferred_jobs.has(key)):
+		terms.unpaid_score += preferred_job_score_bonus
+	if job_keys.any(func(key: String) -> bool: return disliked_jobs.has(key)):
+		terms.unpaid_score += disliked_job_score_penalty
+		wage += 2
 	var risk_key := quest.get_effective_risk_key()
+	match risk_key:
+		"QUEST_RISK_UNCERTAIN":
+			wage += 2
+			terms.unpaid_score -= 1.0
+		"QUEST_RISK_DANGEROUS":
+			wage += 4
+			terms.unpaid_score -= 3.0
 	for trait_definition: AdventurerTraitDefinition in active_traits:
 		if trait_definition != null:
-			score += trait_definition.get_quest_score(
-				risk_key,
-				job_keys,
-				quest.get_offered_currency_reward()
-			)
-	return maxf(0.0, score)
-
-func accepts_quest_score(score: float) -> bool:
-	return score >= minimum_quest_score
+			terms.unpaid_score += trait_definition.get_quest_score(risk_key, job_keys, 0)
+			terms.pay_weight += trait_definition.currency_reward_score_multiplier
+			wage += trait_definition.minimum_wage_bonus
+	terms.pay_weight = maxf(0.0, terms.pay_weight)
+	wage = maxi(0, wage)
+	if terms.score_at(wage) >= minimum_quest_score:
+		terms.minimum_pay = wage
+	elif terms.pay_weight > 0.0:
+		terms.minimum_pay = maxi(wage, ceili((minimum_quest_score - terms.unpaid_score) / terms.pay_weight))
+	return terms
 
 func _get_quest_job_keys(quest: Quest) -> Array[String]:
 	var keys: Array[String] = [quest.quest_key]

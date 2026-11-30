@@ -28,6 +28,8 @@ var initial_position: Vector2;
 @export var store_position: bool = false;
 @export_enum("center", "right") var initial_dock := "center"
 @export var override_position: Vector2;
+## Preferred outer size, reduced to fit the viewport when needed.
+@export var preferred_window_size := Vector2.ZERO
 ## Zero uses the appearance resource's header height.
 @export var topbar_height: int = 0;
 @export var topbar_transparent: bool = false;
@@ -156,6 +158,9 @@ func _fit_to_content() -> void:
 
 func _get_content_fit_size() -> Vector2:
 	var fit_size := custom_minimum_size
+	if preferred_window_size != Vector2.ZERO:
+		var available := (get_viewport_rect().size - Vector2(24.0, 32.0)).max(Vector2.ZERO)
+		fit_size = fit_size.max(preferred_window_size.min(available))
 	var content_size := v_box_container.get_combined_minimum_size()
 	if content != null:
 		content_size = content.get_combined_minimum_size() + _get_content_panel_margins()
@@ -352,9 +357,10 @@ func can_close() -> bool:
 	return not can_lock or not close_locked
 	
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("cancel") && visible:
+	if event.is_action_pressed("cancel") and SceneManager.get_front_ui() == self:
 		vp.set_input_as_handled()
-		close_requested.emit()
+		if content == null or not content.has_method("handle_ui_back") or not content.handle_ui_back():
+			close_requested.emit()
 
 func _clamp_window_size(target_size: Vector2, include_content_minimum: bool = true) -> Vector2:
 	var min_size := custom_minimum_size

@@ -15,7 +15,9 @@ func can_interact() -> bool:
 	
 func _open_window(window_info: SceneInfo) -> void:
 	window_instance = open_ui_window(window_info);
-	((window_instance.node as DraggableControl).content as QuestListUI).show_board()
+	var campaign := Manager.instance.campaign
+	campaign.introduce_journal_tabs(["operations", "people"])
+	((window_instance.node as DraggableControl).content as QuestListUI).show_tab(campaign.get_quest_board_tab())
 	open_additional_ui_windows()
 
 func _has_available_quest_locations() -> bool:
