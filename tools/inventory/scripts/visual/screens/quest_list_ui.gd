@@ -1,6 +1,10 @@
 class_name QuestListUI extends Control
 
 const REQUEST_ROW := preload("res://scenes/ui/components/village_request_notice.tscn")
+const BOARD_WIDTH := 740.0
+const WIDE_BOARD_WIDTH := 1024.0
+const DETAILS_PANE_WIDTH := 320.0
+const WIDE_VIEWPORT_MIN_WIDTH := 900.0
 
 @export var quest_item_ui: PackedScene
 
@@ -8,20 +12,28 @@ const REQUEST_ROW := preload("res://scenes/ui/components/village_request_notice.
 @onready var scout_quest_button: Button = $Layout/Actions/ScoutQuestButton
 @onready var auto_resolve_button: CheckBox = $Layout/Actions/AutoResolveButton
 @onready var repeat_button: Button = $Layout/Actions/RepeatLast
-@onready var scroll: ScrollContainer = $Layout/Scroll
-@onready var request_table: VBoxContainer = $Layout/Scroll/Content/RequestTable
+@onready var board_body: BoxContainer = $Layout/BoardBody
+@onready var scroll: ScrollContainer = $Layout/BoardBody/Scroll
+@onready var request_table: VBoxContainer = $Layout/BoardBody/Scroll/Content/RequestTable
 @onready var request_list: VBoxContainer = request_table.get_node("Requests")
-@onready var request_details: CommunityProjectsUI = $Layout/Scroll/Content/RequestDetails
-@onready var commission_table: VBoxContainer = $Layout/Scroll/Content/CommissionTable
+@onready var request_details: CommunityProjectsUI = $Layout/BoardBody/Scroll/Content/RequestDetails
+@onready var commission_table: VBoxContainer = $Layout/BoardBody/Scroll/Content/CommissionTable
 @onready var commission_list: VBoxContainer = commission_table.get_node("Rows")
-@onready var empty_label: Control = $Layout/Scroll/Content/EmptyState
-@onready var completed_button: Button = $Layout/Scroll/Content/Completed
+@onready var empty_label: Control = $Layout/BoardBody/Scroll/Content/EmptyState
+@onready var completed_button: Button = $Layout/BoardBody/Scroll/Content/Completed
+@onready var details_pane: VBoxContainer = $Layout/BoardBody/DetailsPane
+@onready var details_scroll: ScrollContainer = $Layout/BoardBody/DetailsPane/Scroll
+@onready var details_content: VBoxContainer = $Layout/BoardBody/DetailsPane/Scroll/Content
+@onready var details_title: Label = $Layout/BoardBody/DetailsPane/Header/Selection/Title
+@onready var details_target: Label = $Layout/BoardBody/DetailsPane/Header/Selection/Target
+@onready var details_close: Button = $Layout/BoardBody/DetailsPane/Header/Close
 @onready var back_button: Button = $Layout/Back
 @onready var request_footer: VBoxContainer = $Layout/RequestFooter
 
 var active_tab := "village"
 var selected_request := ""
 var window_instance: SceneInstance
+var _board_window: DraggableControl
 var _expanded_commission: Quest
 var _commission_rows: Dictionary[Quest, QuestListItemUI] = {}
 var _show_completed := false
@@ -34,13 +46,15 @@ func _ready() -> void:
 	_request_gate = RefreshGate.new(self, _refresh_requests)
 	_commission_gate = RefreshGate.new(self, _refresh_commissions)
 	_availability_gate = RefreshGate.new(self, _allow_quest_creation_allowed)
-	_mount_back_button.call_deferred()
+	_mount_board_window.call_deferred()
 	request_details.status.reparent(request_footer)
 	request_details.status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	request_details.actions.reparent(request_footer)
 	request_details.actions.alignment = FlowContainer.ALIGNMENT_CENTER
 
 	scroll.resized.connect(_layout_empty_state)
+	get_viewport().size_changed.connect(_layout_commission_pane)
+	details_close.pressed.connect(_clear_commission_details.bind(true))
 	$Layout/Tabs/Village.pressed.connect(show_tab.bind("village"))
 	$Layout/Tabs/Guild.pressed.connect(show_tab.bind("guild"))
 	back_button.pressed.connect(show_board)
@@ -77,15 +91,29 @@ func _allow_quest_creation_allowed() -> void:
 func _layout_empty_state() -> void:
 	empty_label.get_node("Content").custom_minimum_size.x = minf(440.0, maxf(1.0, scroll.size.x - 32.0))
 
-func _mount_back_button() -> void:
+func _mount_board_window() -> void:
 	var parent_window: Node = get_parent()
 	while parent_window != null and not parent_window is DraggableControl:
 		parent_window = parent_window.get_parent()
 	if parent_window is DraggableControl:
+		_board_window = parent_window
 		back_button.reparent(parent_window.header_actions)
 		parent_window.header_actions.move_child(back_button, 0)
+	_layout_commission_pane()
+
+func _layout_commission_pane() -> void:
+	var wide := get_viewport_rect().size.x >= WIDE_VIEWPORT_MIN_WIDTH
+	board_body.vertical = not wide
+	scroll.size_flags_stretch_ratio = 1.0 if wide else 0.7
+	details_pane.size_flags_stretch_ratio = 1.0 if wide else 1.3
+	details_pane.custom_minimum_size.x = DETAILS_PANE_WIDTH if wide else 0.0
+	var width := WIDE_BOARD_WIDTH if wide and details_pane.visible else BOARD_WIDTH
+	if is_instance_valid(_board_window) and _board_window.preferred_window_size.x != width:
+		_board_window.preferred_window_size.x = width
+		_board_window.request_fit_to_content()
 
 func show_tab(id: String) -> void:
+	if id != "guild": _clear_commission_details()
 	active_tab = id
 	selected_request = ""
 	scroll.scroll_vertical = 0
@@ -110,10 +138,7 @@ func handle_ui_back() -> bool:
 		show_board()
 		return true
 	if active_tab == "guild" and _expanded_commission != null:
-		var commission := _expanded_commission
-		_show_commission_details(commission, false)
-		if InputManager.is_device(InputManager.InputDevice.CONTROLLER):
-			_commission_rows[commission].details_button.grab_focus()
+		_clear_commission_details(true)
 		return true
 	return false
 
@@ -122,6 +147,7 @@ func show_request(id: String) -> void:
 	if id == CommunityProjectsUI.INCIDENT_REQUEST:
 		if regional.active_incident == null: return
 	elif regional.get_definition(id) == null: return
+	_clear_commission_details()
 	active_tab = "village"
 	selected_request = id
 	request_details.select_request(id)
@@ -188,6 +214,12 @@ func _refresh_commissions() -> void:
 	for quest: Quest in _commission_rows.keys():
 		if commissions.has(quest): continue
 		var obsolete := _commission_rows[quest]
+		if _expanded_commission == quest:
+			var owner := get_viewport().gui_get_focus_owner()
+			var restore_focus := owner == null or details_pane.is_ancestor_of(owner) or obsolete.is_ancestor_of(owner)
+			_clear_commission_details()
+			if restore_focus and active_tab == "guild" and SceneManager.get_front_ui() == _board_window:
+				$Layout/Tabs/Guild.grab_focus()
 		_commission_rows.erase(quest)
 		commission_list.remove_child(obsolete)
 		obsolete.queue_free()
@@ -203,23 +235,39 @@ func _refresh_commissions() -> void:
 			row.refresh()
 	$Layout/Tabs/Guild.text = tr("QUEST_BOARD_GUILD_COUNT") % commissions.size()
 	repeat_button.disabled = _last_order() == null
-	if _expanded_commission != null and not _commission_rows.has(_expanded_commission):
-		_expanded_commission = null
 	_update_page()
 
 func _show_commission_details(quest: Quest, expanded: bool) -> void:
-	if not _commission_rows.has(quest):
-		return
-	if _expanded_commission != null:
-		_commission_rows[_expanded_commission].set_expanded(false)
-	_expanded_commission = quest if expanded else null
+	var row: QuestListItemUI = _commission_rows.get(quest)
+	if row == null: return
 	if not expanded:
+		if _expanded_commission == quest: _clear_commission_details(true)
 		return
-	var row := _commission_rows[quest]
-	row.set_expanded(true)
+	if _expanded_commission != quest:
+		_clear_commission_details()
+		_expanded_commission = quest
+		details_title.text = QuestListItemUI.get_title(quest)
+		details_target.text = QuestListItemUI.get_target(quest)
+		row.details_panel.reparent(details_content, false)
+		details_pane.show()
+		row.set_expanded(true)
+		details_scroll.scroll_vertical = 0
+		_layout_commission_pane()
 	await get_tree().process_frame
 	if _expanded_commission == quest and is_instance_valid(row) and row.is_visible_in_tree():
 		scroll.ensure_control_visible(row)
+
+func _clear_commission_details(restore_focus := false) -> void:
+	if _expanded_commission == null: return
+	var row: QuestListItemUI = _commission_rows.get(_expanded_commission)
+	if row != null:
+		row.set_expanded(false)
+		row.details_panel.reparent(row, false)
+	_expanded_commission = null
+	details_pane.hide()
+	_layout_commission_pane()
+	if restore_focus and row != null and row.details_button.is_visible_in_tree():
+		row.details_button.grab_focus()
 
 func _update_page() -> void:
 	var village := active_tab == "village"

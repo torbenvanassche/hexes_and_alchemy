@@ -5,14 +5,15 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/components/village_request_notice.tscn" id="4_request"]
 [ext_resource type="PackedScene" path="res://scenes/ui/components/community_request_details.tscn" id="5_details"]
 [node name="Window" node_paths=PackedStringArray("content") instance=ExtResource("1_window")]
-custom_minimum_size = Vector2(740, 540)
+custom_minimum_size = Vector2(632, 420)
+preferred_window_size = Vector2(740, 540)
 resizable = false
 id = "WINDOW_QUEST_BOARD"
 content = NodePath("NinePatchRect/VBoxContainer/contentPanel/QuestBoard")
 [node name="contentPanel" parent="NinePatchRect/VBoxContainer" index="1"]
 size_flags_horizontal = 3
 [node name="QuestBoard" type="Control" parent="NinePatchRect/VBoxContainer/contentPanel"]
-custom_minimum_size = Vector2(600, 400)
+custom_minimum_size = Vector2(600, 340)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -49,64 +50,105 @@ custom_minimum_size = Vector2(0, 28)
 size_flags_vertical = 4
 theme_type_variation = &"SmallButton"
 text = "QUEST_REQUEST_BACK"
-[node name="Scroll" type="ScrollContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout"]
+[node name="BoardBody" type="BoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 14
+[node name="Scroll" type="ScrollContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
-[node name="Content" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll"]
+[node name="Content" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 10
-[node name="RequestDetails" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content" instance=ExtResource("5_details")]
+[node name="RequestDetails" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content" instance=ExtResource("5_details")]
 layout_mode = 2
-[node name="RequestTable" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content"]
+[node name="RequestTable" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
-[node name="Columns" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content/RequestTable" instance=ExtResource("4_request")]
+[node name="Columns" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content/RequestTable" instance=ExtResource("4_request")]
 layout_mode = 2
 column_header = true
-[node name="Requests" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content/RequestTable"]
+[node name="Requests" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content/RequestTable"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
-[node name="Completed" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content"]
+[node name="Completed" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content"]
 visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 toggle_mode = true
 text = "QUEST_REQUEST_COMPLETED"
-[node name="CommissionTable" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content"]
+[node name="CommissionTable" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 0
-[node name="Columns" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content/CommissionTable" instance=ExtResource("3_row")]
+[node name="Columns" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content/CommissionTable" instance=ExtResource("3_row")]
 layout_mode = 2
 column_header = true
-[node name="Rows" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content/CommissionTable"]
+[node name="Rows" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content/CommissionTable"]
 layout_mode = 2
 theme_override_constants/separation = 0
-[node name="EmptyState" type="CenterContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content"]
+[node name="EmptyState" type="CenterContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content"]
 layout_mode = 2
 size_flags_vertical = 3
 custom_minimum_size = Vector2(0, 180)
 mouse_filter = 2
-[node name="Content" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content/EmptyState"]
+[node name="Content" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content/EmptyState"]
 layout_mode = 2
 mouse_filter = 2
-[node name="Title" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content/EmptyState/Content"]
+[node name="Title" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content/EmptyState/Content"]
 layout_mode = 2
 text = "QUEST_LIST_EMPTY"
 theme_type_variation = &"SectionTitle"
 horizontal_alignment = 1
 autowrap_mode = 3
-[node name="Hint" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/Scroll/Content/EmptyState/Content"]
+[node name="Hint" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/Scroll/Content/EmptyState/Content"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "QUEST_BOARD_EMPTY_HINT"
 horizontal_alignment = 1
 autowrap_mode = 3
+[node name="DetailsPane" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+[node name="Header" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane"]
+layout_mode = 2
+theme_override_constants/separation = 8
+[node name="Selection" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+[node name="Title" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane/Header/Selection"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+autowrap_mode = 3
+[node name="Target" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane/Header/Selection"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+[node name="Close" type="Button" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane/Header"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SmallButton"
+text = "WINDOW_CLOSE"
+[node name="Rule" type="HSeparator" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane"]
+layout_mode = 2
+[node name="Scroll" type="ScrollContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane"]
+layout_mode = 2
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 4
+[node name="Content" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout/BoardBody/DetailsPane/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 [node name="RequestFooter" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestBoard/Layout"]
 visible = false
 layout_mode = 2

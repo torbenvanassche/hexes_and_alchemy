@@ -100,9 +100,9 @@ layout_mode = 2
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
 
-[node name="Facts" type="HBoxContainer" parent="DetailsPanel/Content"]
+[node name="Facts" type="VBoxContainer" parent="DetailsPanel/Content"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 3
 
 [node name="Crew" type="Label" parent="DetailsPanel/Content/Facts"]
 layout_mode = 2
@@ -113,10 +113,12 @@ autowrap_mode = 3
 [node name="Payment" type="Label" parent="DetailsPanel/Content/Facts"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
 
 [node name="Risk" type="Label" parent="DetailsPanel/Content/Facts"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
 
 [node name="PayControls" type="HFlowContainer" parent="DetailsPanel/Content"]
 visible = false
