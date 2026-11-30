@@ -2,6 +2,7 @@ class_name SaveHistoryControls
 extends VBoxContainer
 
 signal feedback(message: String)
+var show_preferences := true
 var slot := ""
 var versions: OptionButton
 var restore: Button
@@ -26,7 +27,16 @@ func _ready() -> void:
 	backup.pressed.connect(func() -> void:
 		if not SaveGames.load_backup(slot): feedback.emit(SaveGames.last_error))
 	add_child(backup)
-	row = HBoxContainer.new()
+	if show_preferences:
+		_build_preferences()
+	var hint := Label.new()
+	hint.text = tr("SAVE_HISTORY_HINT" if show_preferences else "TITLE_HISTORY_HINT")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.theme_type_variation = &"MutedLabel"
+	add_child(hint)
+
+func _build_preferences() -> void:
+	var row := HBoxContainer.new()
 	autosave = CheckBox.new()
 	autosave.theme_type_variation = &"SquareCheck"
 	autosave.add_theme_constant_override("h_separation", 8)
@@ -42,11 +52,6 @@ func _ready() -> void:
 	autosave.toggled.connect(func(_enabled: bool) -> void: _preferences())
 	minutes.value_changed.connect(func(_value: float) -> void: _preferences())
 	add_child(row)
-	var hint := Label.new()
-	hint.text = tr("SAVE_HISTORY_HINT")
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.theme_type_variation = &"MutedLabel"
-	add_child(hint)
 
 func select_slot(value: String, has_backup: bool) -> void:
 	slot = value

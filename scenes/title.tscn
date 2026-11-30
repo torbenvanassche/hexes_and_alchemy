@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/root.tscn" id="1_game"]
+[ext_resource type="PackedScene" path="res://scenes/ui/title_menu.tscn" id="2_menu"]
+
+[node name="game" instance=ExtResource("1_game")]
+
+[node name="game_manager" parent="." index="0"]
+start_at_title = true
+
+[node name="TitleMenu" parent="game_ui" instance=ExtResource("2_menu")]

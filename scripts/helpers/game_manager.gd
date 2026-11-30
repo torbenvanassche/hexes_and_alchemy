@@ -30,6 +30,7 @@ var graphics: GraphicsSettings
 @onready var toast: Toast = $"../game_ui/ToastNotifications";
 
 @export var initial_scene: SceneInfo;
+@export var start_at_title := false
 var active_settlement: Settlement;
 var continuing: ContinuingCampaign
 
@@ -60,7 +61,10 @@ func _ready() -> void:
 		call_deferred("_ready");
 		return
 		
-	initial_scene.queue(_initialized);
+	if not start_at_title:
+		if not SaveGames.is_loading:
+			WorldLoading.begin_new_world()
+		initial_scene.queue(_initialized)
 
 func _connect_quest_notifications() -> void:
 	if quests == null:
@@ -147,6 +151,8 @@ func _physics_process(_delta: float) -> void:
 		move_player = !move_player;
 
 func _unhandled_input(event: InputEvent) -> void:
+	if start_at_title:
+		return
 	if event is InputEventKey and event.echo:
 		return
 	if not event.is_action_pressed("cancel"):

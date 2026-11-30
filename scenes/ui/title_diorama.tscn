@@ -1,0 +1,135 @@
+[gd_scene format=3 uid="uid://dgkvfhsdcs5l4"]
+
+[ext_resource type="PackedScene" uid="uid://8fsbrwlkypcf" path="res://meshes/kay_fantasy_hexagon/decoration/props/boat.glb" id="Boat"]
+[ext_resource type="Script" uid="uid://h481ih1411mp" path="res://scripts/ui/title_diorama.gd" id="DioramaScript"]
+[ext_resource type="PackedScene" uid="uid://bd2agkr628wfh" path="res://meshes/kay_fantasy_hexagon/buildings/blue/building_docks_blue.glb" id="Docks"]
+[ext_resource type="PackedScene" uid="uid://d0ityi4e44g73" path="res://meshes/kay_fantasy_hexagon/buildings/blue/building_townhall_blue.glb" id="Hall"]
+[ext_resource type="PackedScene" uid="uid://bkbc8wrknllah" path="res://meshes/kay_fantasy_hexagon/decoration/nature/hills_B_trees.glb" id="Hill"]
+[ext_resource type="PackedScene" uid="uid://bns2pm4pxu5gb" path="res://meshes/kay_fantasy_hexagon/tiles/base/hex_grass.glb" id="Land"]
+[ext_resource type="PackedScene" uid="uid://dmpp1va2jrck0" path="res://meshes/kay_fantasy_hexagon/buildings/blue/building_windmill_blue.glb" id="Mill"]
+[ext_resource type="PackedScene" uid="uid://bxkssvq3affjo" path="res://meshes/kay_fantasy_hexagon/decoration/nature/mountain_A_grass_trees.glb" id="Peak"]
+[ext_resource type="PackedScene" uid="uid://cre3k873qdc7u" path="res://meshes/kay_fantasy_hexagon/buildings/blue/building_shrine_blue.glb" id="Shrine"]
+[ext_resource type="PackedScene" uid="uid://bagl7tnsobw8w" path="res://meshes/kay_fantasy_hexagon/decoration/nature/trees_A_large.glb" id="Trees"]
+[ext_resource type="PackedScene" uid="uid://dbubivckakm1r" path="res://meshes/kay_fantasy_hexagon/tiles/base/hex_water.glb" id="Water"]
+
+[sub_resource type="Environment" id="Environment_Diorama"]
+background_mode = 1
+background_color = Color(0.08, 0.105, 0.092, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.53, 0.7, 0.82, 1)
+ambient_light_energy = 0.58
+reflected_light_source = 2
+
+[node name="TitleDiorama" type="Node3D" unique_id=21347367]
+script = ExtResource("DioramaScript")
+
+[node name="Environment" type="WorldEnvironment" parent="." unique_id=1871465639]
+environment = SubResource("Environment_Diorama")
+
+[node name="Camera" type="Camera3D" parent="." unique_id=662138467]
+transform = Transform3D(1, 0, 0, 0, 0.77441907, 0.632673, 0, -0.632673, 0.77441907, -0.28, 9.38, 11)
+projection = 1
+current = true
+size = 8.25
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1835578367]
+transform = Transform3D(0.7775727, 0.44221714, -0.44701746, 0, 0.71091354, 0.7032794, 0.628793, -0.54685086, 0.55278695, 0, 0, 0)
+light_color = Color(1, 0.92, 0.77, 1)
+light_energy = 1.05
+shadow_enabled = true
+directional_shadow_max_distance = 28.0
+
+[node name="Island" type="Node3D" parent="." unique_id=2038144921]
+transform = Transform3D(0.9838437, 0, 0.17902958, 0, 1, 0, -0.17902958, 0, 0.9838437, 0, 0, 0)
+
+[node name="Terrain" type="Node3D" parent="Island" unique_id=372969686]
+
+[node name="Hex1" parent="Island/Terrain" unique_id=235401372 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -1.732)
+
+[node name="Hex2" parent="Island/Terrain" unique_id=424091059 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, -1.732)
+
+[node name="Hex3" parent="Island/Terrain" unique_id=169849423 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, -1.732)
+
+[node name="Hex4" parent="Island/Terrain" unique_id=1279864729 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -1.732)
+
+[node name="Hex5" parent="Island/Terrain" unique_id=50924924 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 0)
+
+[node name="Hex6" parent="Island/Terrain" unique_id=1858035028 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, 0)
+
+[node name="Hex7" parent="Island/Terrain" unique_id=588090387 instance=ExtResource("Land")]
+
+[node name="Hex8" parent="Island/Terrain" unique_id=725583137 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)
+
+[node name="Hex9" parent="Island/Terrain" unique_id=2018403742 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 1.732)
+
+[node name="Hex10" parent="Island/Terrain" unique_id=1686382040 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 1.732)
+
+[node name="Hex11" parent="Island/Terrain" unique_id=903479226 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1.732)
+
+[node name="Hex13" parent="Island/Terrain" unique_id=2010187150 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -3.464)
+
+[node name="Hex14" parent="Island/Terrain" unique_id=7453530 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.464)
+
+[node name="Hex15" parent="Island/Terrain" unique_id=1935295149 instance=ExtResource("Land")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -3.464)
+
+[node name="Inlet" type="Node3D" parent="Island" unique_id=632384767]
+
+[node name="PierWater" parent="Island/Inlet" unique_id=733031801 instance=ExtResource("Water")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.0054802597, 1.7319999)
+
+[node name="UntexturedDetails" type="Node3D" parent="Island" unique_id=616277377]
+
+[node name="Hall1" parent="Island/UntexturedDetails" unique_id=403953867 instance=ExtResource("Hall")]
+transform = Transform3D(1.1314203, 0, 0.20588402, 0, 1.15, 0, -0.20588402, 0, 1.1314203, 0, 0, 0)
+
+[node name="Peak4" parent="Island/UntexturedDetails" unique_id=1434570104 instance=ExtResource("Peak")]
+transform = Transform3D(1.0192692, 0, 0.20661609, 0, 1.04, 0, -0.20661609, 0, 1.0192692, 1, 0.13, -1.732)
+
+[node name="Hill5" parent="Island/UntexturedDetails" unique_id=985424135 instance=ExtResource("Hill")]
+transform = Transform3D(0.921061, 0, -0.38941833, 0, 1, 0, 0.38941833, 0, 0.921061, -1, 0.08, -1.732)
+
+[node name="Hill8" parent="Island/UntexturedDetails" unique_id=183636807 instance=ExtResource("Hill")]
+transform = Transform3D(0.6599831, 0, 0.7512804, 0, 1, 0, -0.7512804, 0, 0.6599831, 0, 0.19, -3.464)
+
+[node name="Shrine2" parent="Island" unique_id=472207019 instance=ExtResource("Shrine")]
+transform = Transform3D(0.93106323, 0, -0.18873586, 0, 0.95, 0, 0.18873586, 0, 0.93106323, 2, 0, 0)
+
+[node name="Mill3" parent="Island" unique_id=1530349897 instance=ExtResource("Mill")]
+transform = Transform3D(0.85264295, 0, 0.21771549, 0, 0.88, 0, -0.21771549, 0, 0.85264295, -2, 0, 0)
+
+[node name="Trees6" parent="Island" unique_id=2065095250 instance=ExtResource("Trees")]
+transform = Transform3D(0.78982425, 0, -0.43148297, 0, 0.9, 0, 0.43148297, 0, 0.78982425, 3, 0.07, -1.732)
+
+[node name="Trees7" parent="Island" unique_id=1323383818 instance=ExtResource("Trees")]
+transform = Transform3D(0.67306113, 0, 0.5669115, 0, 0.88, 0, -0.5669115, 0, 0.67306113, -2, 0, -3.464)
+
+[node name="Trees9" parent="Island" unique_id=1131511263 instance=ExtResource("Trees")]
+transform = Transform3D(0.89561695, 0, 0.31681272, 0, 0.95, 0, -0.31681272, 0, 0.89561695, 2, 0.03, -3.464)
+
+[node name="Trees10" parent="Island" unique_id=52725516 instance=ExtResource("Trees")]
+transform = Transform3D(0.9704117, 0, 0.13675226, 0, 0.98, 0, -0.13675226, 0, 0.9704117, -3, 0.04, -1.732)
+
+[node name="ShorePier" parent="Island" unique_id=2034931465 instance=ExtResource("Docks")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9900904, -0.045, 1.7357864)
+
+[node name="Trees12" parent="Island" unique_id=1909343964 instance=ExtResource("Trees")]
+transform = Transform3D(0.5085959, 0, 0.52366996, 0, 0.73, 0, -0.52366996, 0, 0.5085959, -1, 0.02, 1.732)
+
+[node name="MooredBoat" parent="Island" unique_id=227936231 instance=ExtResource("Boat")]
+transform = Transform3D(0.00087584555, 0, 1.0999997, 0, 1.1, 0, -1.0999997, 0, 0.00087584555, 3.4118843, -0.22780672, 2.15028)
+
+[node name="Trees14" parent="Island" unique_id=1097470945 instance=ExtResource("Trees")]
+transform = Transform3D(0.7829019, 0, 0.3310056, 0, 0.85, 0, -0.3310056, 0, 0.7829019, -4, 0.02, 0)

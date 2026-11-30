@@ -191,6 +191,13 @@ func _process_streaming_work() -> void:
 func is_streaming_busy() -> bool:
 	return _pending_tile_loads > 0 or _pending_structure_loads > 0 or _pathfinder_rebuild_queued or not _chunk_generation_queue.is_empty() or not _tile_instantiation_queue.is_empty() or not _chunk_post_process_queue.is_empty() or not _pending_structure_hexes.is_empty() or not _structure_generation_queue.is_empty()
 
+func finish_pending_streaming_for_save() -> void:
+	var deadline := Time.get_ticks_msec() + 5000
+	while is_inside_tree() and is_streaming_busy() and Time.get_ticks_msec() < deadline:
+		# Advance generation alone while gameplay remains paused.
+		if not can_process(): _process_streaming_work()
+		await get_tree().process_frame
+
 func _get_initial_chunk_coords() -> Array[Vector2i]:
 	if not initial_chunk_override.is_empty():
 		var saved := initial_chunk_override.duplicate()

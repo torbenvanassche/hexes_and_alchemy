@@ -24,6 +24,8 @@ Prestige funds projects. Recruitment standing preserves the highest reached pres
 
 ## Save workflow
 
+Start a new world from the title screen or use Continue to resume the newest valid save. Save & Quit from Pause and check that Continue restores in-progress work. In an isolated profile, check that a damaged newer save leaves the previous valid save available.
+
 Use named manual slots, F5 quick save and F9 quick load. Pause → Checkpoints exposes autosave settings, saved versions and backup recovery. Autosaves rotate five slots every five unpaused minutes by default. Eight prior versions of overwritten slots are kept. Loading first preserves the current ready world in Before rollback.
 
 Check successive crop cycles, repeated cancellations, save/load mid-order and shipment recall. The next crop must retain its own full water window. Closing any window must not stop work. Notice whether required actions, waiting reasons, income and longer-term goals are understandable without consulting the code.

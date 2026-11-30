@@ -72,3 +72,17 @@ custom_minimum_size = Vector2(140, 36)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "LOADING_NEW_WORLD"
+
+[node name="PreviousSave" type="Button" parent="Cover/Center/Content"]
+visible = false
+custom_minimum_size = Vector2(140, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "TITLE_LOAD_PREVIOUS"
+
+[node name="BackToTitle" type="Button" parent="Cover/Center/Content"]
+visible = false
+custom_minimum_size = Vector2(140, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "TITLE_BACK_TO_TITLE"

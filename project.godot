@@ -10,11 +10,14 @@ config_version=5
 
 [application]
 
-config/name="Hexes and Alchemy"
+config/name="Where the Road Begins"
 config/version="1.0.0-beta.1"
-run/main_scene="uid://3pb564xgsaqo"
+run/main_scene="res://scenes/title.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Hexes and Alchemy"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
+config/custom_user_dir_name.linuxbsd="godot/app_userdata/Hexes and Alchemy"
 
 [autoload]
 

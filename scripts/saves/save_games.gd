@@ -6,6 +6,8 @@ signal load_started()
 var loading_progress := WorldGenerationProgress.new()
 
 const VERSION := 2
+const GAMEPLAY_SCENE := "res://scenes/root.tscn"
+const TITLE_SCENE := "res://scenes/title.tscn"
 const DIRECTORY := "user://saves"
 const DEVELOPMENT_DIRECTORY := "res://development/checkpoints"
 const DEVELOPMENT_CHECKPOINTS := [
@@ -17,7 +19,7 @@ const DEVELOPMENT_CHECKPOINTS := [
 	{"id": "trade_ready", "label": "06 · Ready for first shipment", "description": "Two improvements complete; village and route revealed. Dispatch the repair supplies from the journal Trade page."},
 	{"id": "first_shipment", "label": "07 · Craft the partnership shipment", "description": "Repair delivery completed and horse returned. Craft the equipment for the second delivery."},
 	{"id": "chapter_complete", "label": "08 · Opening chapter complete", "description": "Two improvements and trade partnership complete. Chapter grant paid once; continue upgrading or exploring."},
-	{"id": "well_blueprint", "label": "Alt · Place the well", "description": "Water fieldwork complete and blueprint issued. Test placement and cancellation; construction supplies are in stores."},
+	{"id": "well_blueprint", "label": "Alt · Place the well", "description": "Water fieldwork complete and blueprint issued. Test placement and cancellation. Construction supplies are in the Stockpile."},
 	{"id": "well_foundation", "label": "Alt · Build the well", "description": "Well foundation placed. Deliver the construction supplies to finish the water request and activate its benefit."},
 	{"id": "village", "label": "Alt · Village discovered early", "description": "Blacksmith open and village revealed, but no improvements. Test exploring or trading ahead of the suggested chapter order."},
 	{"id": "trade_partner", "label": "Alt · Trade before improvements", "description": "Both deliveries complete and grain unlocked, with village requests still pending. Finish two requests to conclude the chapter."},
@@ -33,10 +35,15 @@ const SETTINGS_PATH := "user://save_preferences.cfg"
 signal autosaved(label: String)
 var is_loading := false
 var last_error := ""
+var last_saved_at := ""
+var failed_load_path := ""
 var _pending: Dictionary[String, Variant] = {}
+var _pending_path := ""
+var _pending_saved_at := ""
 var _old_manager_id := 0
 var _restoring := false
 var _load_started := 0
+var _load_serial := 0
 
 func is_restoring() -> bool:
 	return _restoring
@@ -49,6 +56,7 @@ func _ready() -> void:
 
 func save_block_reason() -> String:
 	if is_loading: return "A save is being loaded."
+	if not failed_load_path.is_empty(): return "The saved world could not be restored."
 	if not is_instance_valid(Manager.instance): return "The world is not ready."
 	if not is_instance_valid(Manager.instance.player_instance) or not is_instance_valid(Manager.instance.active_settlement):
 		return "The world is not ready."
@@ -99,12 +107,16 @@ func save_slot(label: String, kind := "manual") -> bool:
 		if FileAccess.file_exists(path + ".bak"): DirAccess.rename_absolute(path + ".bak", path)
 		last_error = "Could not finish writing the checkpoint."
 		return false
+	if kind != "recovery": last_saved_at = document.saved_at
 	slots_changed.emit()
 	return true
 
+func save_exit_checkpoint() -> bool:
+	return save_slot(tr("SAVE_QUIT_LABEL"), "exit")
+
 func create_document(label: String, data: Dictionary[String, Variant]) -> Dictionary[String, Variant]:
 	var payload := JSON.stringify(data, "", true, true)
-	return {"version": VERSION, "kind": _checkpoint_kind, "label": label, "saved_at": Time.get_datetime_string_from_system(), "day": Manager.instance.time_of_day.get_day_number(), "stage": Manager.instance.campaign.stage, "payload": payload, "checksum": payload.sha256_text()}
+	return {"version": VERSION, "kind": _checkpoint_kind, "label": label, "saved_at": Time.get_datetime_string_from_system(), "saved_order": Time.get_unix_time_from_system(), "day": Manager.instance.time_of_day.get_day_number(), "stage": Manager.instance.campaign.stage, "payload": payload, "checksum": payload.sha256_text()}
 
 func list_development_checkpoints() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -120,23 +132,86 @@ func load_development_checkpoint(id: String) -> bool:
 		return false
 	for definition in DEVELOPMENT_CHECKPOINTS:
 		if definition.id == id:
-			return _load_data(_read_document(DEVELOPMENT_DIRECTORY.path_join(id + ".json")))
+			return _load_path(DEVELOPMENT_DIRECTORY.path_join(id + ".json"), false)
 	last_error = "Unknown development checkpoint."
 	return false
 
 func list_slots() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not DirAccess.dir_exists_absolute(DIRECTORY): return result
+	var slots: Dictionary[String, bool] = {}
 	for filename: String in DirAccess.get_files_at(DIRECTORY):
-		if not filename.ends_with(".json"): continue
-		var document: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY.path_join(filename)))
-		var damaged := not document is Dictionary
-		if damaged and FileAccess.file_exists(DIRECTORY.path_join(filename) + ".bak"):
-			document = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY.path_join(filename) + ".bak"))
-		if document is Dictionary and int(document.get("version", 0)) in [1, VERSION]:
-			result.append(TypedData.string_map({"slot": filename.trim_suffix(".json"), "label": ("[Damaged] " if damaged else "") + str(document.get("label", filename)), "saved_at": document.get("saved_at", ""), "day": document.get("day", 1), "kind": document.get("kind", "manual"), "backup": FileAccess.file_exists(DIRECTORY.path_join(filename) + ".bak")}))
-	result.sort_custom(func(a: Dictionary[String, Variant], b: Dictionary[String, Variant]) -> bool: return str(a.saved_at) > str(b.saved_at))
+		if filename.ends_with(".json") or filename.ends_with(".json.bak"):
+			slots[filename.trim_suffix(".bak").trim_suffix(".json")] = true
+	for slot: String in slots:
+		var path := _path(slot)
+		var primary := _save_header(path)
+		var backup := _save_header(path + ".bak")
+		var entry := (backup if primary.is_empty() else primary).duplicate()
+		if entry.is_empty():
+			entry = {"label": tr("TITLE_SAVE_DAMAGED"), "saved_at": "", "saved_order": 0.0, "day": 0, "kind": "unknown"}
+		entry.slot = slot
+		entry.damaged = primary.is_empty()
+		entry.backup = FileAccess.file_exists(path + ".bak")
+		entry.backup_header = backup
+		result.append(entry)
+	result.sort_custom(_newer_save)
 	return result
+
+func _save_header(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var document: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not document is Dictionary or typeof(document.get("version")) not in [TYPE_INT, TYPE_FLOAT] or int(document.version) not in [1, VERSION]:
+		return {}
+	return {
+		"path": path, "label": str(document.get("label", "")), "saved_at": str(document.get("saved_at", "")),
+		"saved_order": float(document.get("saved_order", 0.0)), "day": int(document.get("day", 1)),
+		"kind": str(document.get("kind", "manual")),
+	}
+
+func _newer_save(a: Dictionary, b: Dictionary) -> bool:
+	if a.saved_at != b.saved_at: return a.saved_at > b.saved_at
+	if a.saved_order != b.saved_order: return a.saved_order > b.saved_order
+	return str(a.get("path", "")) > str(b.get("path", ""))
+
+func latest_player_save(slots: Array[Dictionary], exclude_path := "") -> Dictionary:
+	var candidates: Array[Dictionary] = []
+	for entry: Dictionary in slots:
+		if not entry.damaged: candidates.append(entry)
+		if not entry.backup_header.is_empty(): candidates.append(entry.backup_header)
+	candidates.sort_custom(_newer_save)
+	var previous_error := last_error
+	var latest: Dictionary = {}
+	for entry: Dictionary in candidates:
+		# Before rollback is a recovery tool. Leave it available in Load Game.
+		if entry.kind == "recovery" or entry.path == exclude_path: continue
+		if not _read_document(entry.path).is_empty():
+			latest = entry
+			break
+	last_error = previous_error
+	return latest
+
+func start_new_game() -> bool:
+	if _change_scene(GAMEPLAY_SCENE) != OK: return false
+	last_saved_at = ""
+	failed_load_path = ""
+	_autosave_remaining = autosave_minutes * 60.0
+	return true
+
+func return_to_title() -> bool:
+	return _change_scene(TITLE_SCENE) == OK
+
+func retry_failed_load() -> bool:
+	return _load_path(failed_load_path, failed_load_path.begins_with(DIRECTORY + "/"))
+
+func _change_scene(path: String) -> Error:
+	var error := get_tree().change_scene_to_file(path)
+	if error == OK:
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+	else:
+		last_error = tr("TITLE_START_FAILED")
+	return error
 
 func read_slot(slot: String) -> Dictionary[String, Variant]:
 	last_error = ""
@@ -145,16 +220,16 @@ func read_slot(slot: String) -> Dictionary[String, Variant]:
 		return {}
 	return _read_document(_path(slot))
 
-func _read_document(path: String) -> Dictionary[String, Variant]:
+func _read_document(path: String, metadata: Dictionary = {}) -> Dictionary[String, Variant]:
 	last_error = ""
 	if not FileAccess.file_exists(path):
 		last_error = "This checkpoint no longer exists."
 		return {}
 	var document: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not document is Dictionary or not int(document.get("version", 0)) in [1, VERSION]:
+	if not document is Dictionary or typeof(document.get("version")) not in [TYPE_INT, TYPE_FLOAT] or int(document.version) not in [1, VERSION]:
 		last_error = "This save is damaged or uses an unsupported version."
 		return {}
-	var payload: String = document.get("payload", "")
+	var payload := str(document.get("payload", ""))
 	if payload.sha256_text() != document.get("checksum", ""):
 		last_error = "This save is incomplete or damaged. The previous backup is preserved."
 		return {}
@@ -168,29 +243,43 @@ func _read_document(path: String) -> Dictionary[String, Variant]:
 	if int(data.get("schema_version", 1)) > SnapshotMigrations.CURRENT_SCHEMA:
 		last_error = "This save requires a newer version of the game."
 		return {}
+	metadata.saved_at = str(document.get("saved_at", ""))
 	return SnapshotMigrations.upgrade(data)
 
 func load_slot(slot: String) -> bool:
-	return _load_data(read_slot(slot))
+	if slot.is_empty() or slot != slot.validate_filename():
+		last_error = "Invalid save slot."
+		return false
+	return _load_path(_path(slot))
 
-func _load_data(data: Dictionary[String, Variant]) -> bool:
+func load_latest_player_save(slots: Array[Dictionary], exclude_path := "") -> bool:
+	var entry := latest_player_save(slots, exclude_path)
+	if entry.is_empty():
+		last_error = tr("TITLE_NO_PLAYABLE_SAVE")
+		return false
+	return _load_path(entry.path)
+
+func _load_path(path: String, player_save := true) -> bool:
 	if is_loading:
 		last_error = "A save is being loaded."
 		return false
+	var metadata := {}
+	var data := _read_document(path, metadata)
 	if data.is_empty(): return false
 	# Preserve the current session before replacing it, including development loads.
 	if save_block_reason().is_empty() and not save_slot("Before rollback", "recovery"): return false
 	_pending = data
+	_pending_path = path
+	_pending_saved_at = metadata.saved_at if player_save else ""
+	failed_load_path = ""
+	_load_serial += 1
 	is_loading = true
 	_autosave_remaining = autosave_minutes * 60.0
 	loading_progress = WorldGenerationProgress.new()
 	load_started.emit()
 	_load_started = Time.get_ticks_msec()
 	_old_manager_id = Manager.instance.get_instance_id() if is_instance_valid(Manager.instance) else 0
-	get_tree().paused = false
-	Engine.time_scale = 1.0
-	var main_scene := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
-	if get_tree().change_scene_to_packed(main_scene) != OK:
+	if _change_scene(GAMEPLAY_SCENE) != OK:
 		_fail_load("Could not open the game world.")
 		return false
 	return true
@@ -216,35 +305,47 @@ func _process(_delta: float) -> void:
 	var active := SceneManager.get_active_scene()
 	if active == null or not is_instance_valid(active.node) or not active.node is MainGrid: return
 	var grid := active.node as MainGrid
+	if not grid.loading_progress.error.is_empty():
+		_fail_load(grid.loading_progress.error)
+		return
 	if not grid.initialized or grid.is_streaming_busy() or not is_instance_valid(Manager.instance.player_instance): return
 	_restoring = true
-	_restore.call_deferred(grid)
+	_restore.call_deferred(grid, _load_serial)
 
-func _restore(grid: MainGrid) -> void:
+func _restore(grid: MainGrid, serial: int) -> void:
 	get_tree().paused = true
 	for frame in 3: await get_tree().process_frame
+	if serial != _load_serial or not is_loading: return
 	var snapshot := GameSnapshot.new()
-	var success := await snapshot.restore(_pending, grid, loading_progress)
-	grid.generate_chunks_near_player = bool(_pending.world.settings.get("generate_chunks_near_player", true))
-	_pending.clear()
+	var data := _pending
+	var success := await snapshot.restore(data, grid, loading_progress)
+	if serial != _load_serial or not is_loading: return
+	if not success:
+		_fail_load("The checkpoint could not be restored completely.")
+		return
+	grid.generate_chunks_near_player = bool(data.world.settings.get("generate_chunks_near_player", true))
+	last_saved_at = _pending_saved_at
+	_pending = {}
+	_pending_path = ""
+	_pending_saved_at = ""
 	_restoring = false
 	is_loading = false
 	get_tree().paused = false
-	if success:
-		Manager.instance.quests.resume_restored_commissions()
-		Manager.instance.campaign.refresh()
-		Manager.instance.regional.queue_refresh()
-		Manager.instance.toast.notify_report("Checkpoint loaded")
-		load_finished.emit(true, "Checkpoint loaded")
-	else:
-		_fail_load("The checkpoint could not be restored completely.")
+	Manager.instance.quests.resume_restored_commissions()
+	Manager.instance.campaign.refresh()
+	Manager.instance.regional.queue_refresh()
+	Manager.instance.toast.notify_report("Checkpoint loaded")
+	load_finished.emit(true, "Checkpoint loaded")
 
 func _fail_load(message: String) -> void:
 	last_error = message
-	_pending.clear()
+	failed_load_path = _pending_path
+	_pending = {}
+	_pending_path = ""
+	_pending_saved_at = ""
 	is_loading = false
 	_restoring = false
-	get_tree().paused = false
+	get_tree().paused = true
 	if is_instance_valid(Manager.instance) and is_instance_valid(Manager.instance.toast):
 		Manager.instance.toast.notify_report(message)
 	load_finished.emit(false, message)
@@ -305,13 +406,13 @@ func load_version(id: String) -> bool:
 	if path.is_empty():
 		last_error = "Invalid save version."
 		return false
-	return _load_data(_read_document(path))
+	return _load_path(path)
 
 func load_backup(slot: String) -> bool:
 	if slot.is_empty() or slot != slot.validate_filename():
 		last_error = "Invalid save slot."
 		return false
-	return _load_data(_read_document(_path(slot) + ".bak"))
+	return _load_path(_path(slot) + ".bak")
 
 func set_autosave(enabled: bool, minutes: int) -> void:
 	autosave_enabled = enabled
@@ -332,7 +433,7 @@ func _load_preferences() -> void:
 	_autosave_remaining = autosave_minutes * 60.0
 
 func _tick_autosave(delta: float) -> void:
-	if not autosave_enabled or get_tree().paused or not is_instance_valid(Manager.instance): return
+	if not autosave_enabled or get_tree().paused or not is_instance_valid(Manager.instance) or Manager.instance.start_at_title: return
 	_autosave_remaining -= delta
 	if _autosave_remaining > 0.0: return
 	if not save_block_reason().is_empty():
@@ -356,7 +457,7 @@ func _register_shortcuts() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.echo: return
-	if is_loading: return
+	if is_loading or not is_instance_valid(Manager.instance) or Manager.instance.start_at_title: return
 	_register_shortcuts()
 	if not InputMap.has_action("quick_save") or not InputMap.has_action("quick_load"):
 		return

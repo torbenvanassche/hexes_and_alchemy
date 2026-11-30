@@ -1,0 +1,184 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/scene_controllers/title_menu.gd" id="1_title"]
+
+[ext_resource type="PackedScene" path="res://scenes/ui/title_diorama.tscn" id="2_diorama"]
+
+[sub_resource type="SystemFont" id="Font_Title"]
+font_names = PackedStringArray("Georgia", "Liberation Serif", "DejaVu Serif")
+font_weight = 700
+
+[sub_resource type="StyleBoxFlat" id="Style_Card"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0, 0, 0, 0)
+
+[node name="TitleMenu" type="Panel" groups=["_scene_windows"]]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"LoadingBackdrop"
+script = ExtResource("1_title")
+
+[node name="Layout" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="MenuColumn" type="CenterContainer" parent="Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(410, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.01
+mouse_filter = 2
+
+[node name="Diorama" type="SubViewportContainer" parent="Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+stretch = true
+
+[node name="Viewport" type="SubViewport" parent="Layout/Diorama"]
+own_world_3d = true
+handle_input_locally = false
+gui_disable_input = true
+size = Vector2i(860, 720)
+msaa_3d = 1
+render_target_update_mode = 1
+
+[node name="TitleDiorama" parent="Layout/Diorama/Viewport" instance=ExtResource("2_diorama")]
+
+[node name="Content" type="VBoxContainer" parent="Layout/MenuColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="Layout/MenuColumn/Content"]
+layout_mode = 2
+theme_type_variation = &"LoadingTitle"
+theme_override_colors/font_color = Color(0.98, 0.91, 0.77, 1)
+theme_override_fonts/font = SubResource("Font_Title")
+theme_override_font_sizes/font_size = 47
+theme_override_constants/line_spacing = -7
+text = "TITLE_GAME_NAME"
+autowrap_mode = 3
+
+[node name="TitleAccent" type="ColorRect" parent="Layout/MenuColumn/Content"]
+custom_minimum_size = Vector2(72, 3)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+color = Color(0.75, 0.52, 0.29, 1)
+
+[node name="Card" type="PanelContainer" parent="Layout/MenuColumn/Content"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("Style_Card")
+
+[node name="Interior" type="VBoxContainer" parent="Layout/MenuColumn/Content/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MainActions" type="VBoxContainer" parent="Layout/MenuColumn/Content/Card/Interior"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Continue" type="Button" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "TITLE_CONTINUE"
+alignment = 0
+
+[node name="LatestSave" type="Label" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="NewGame" type="Button" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "TITLE_NEW_GAME"
+alignment = 0
+
+[node name="LoadGame" type="Button" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "TITLE_LOAD_GAME"
+alignment = 0
+
+[node name="Settings" type="Button" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "PAUSE_SETTINGS"
+alignment = 0
+
+[node name="Separator" type="HSeparator" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
+layout_mode = 2
+
+[node name="Quit" type="Button" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "PAUSE_QUIT"
+alignment = 0
+
+[node name="LoadActions" type="VBoxContainer" parent="Layout/MenuColumn/Content/Card/Interior"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LoadHeading" type="Label" parent="Layout/MenuColumn/Content/Card/Interior/LoadActions"]
+layout_mode = 2
+theme_type_variation = &"PageTitle"
+text = "TITLE_LOAD_GAME"
+
+[node name="SaveSlots" type="OptionButton" parent="Layout/MenuColumn/Content/Card/Interior/LoadActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+fit_to_longest_item = false
+text_overrun_behavior = 3
+
+[node name="LoadSelected" type="Button" parent="Layout/MenuColumn/Content/Card/Interior/LoadActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "PAUSE_LOAD_CHECKPOINT"
+
+[node name="SaveHistory" type="VBoxContainer" parent="Layout/MenuColumn/Content/Card/Interior/LoadActions"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Back" type="Button" parent="Layout/MenuColumn/Content/Card/Interior/LoadActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 36)
+layout_mode = 2
+size_flags_horizontal = 8
+text = "SETTINGS_BACK"
+
+[node name="Feedback" type="Label" parent="Layout/MenuColumn/Content/Card/Interior"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
