@@ -1,0 +1,114 @@
+name: Build and publish game release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+
+permissions: {}
+
+concurrency:
+  group: game-release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RELEASE_PREFIX: where-the-road-begins
+
+jobs:
+  build:
+    name: Export Windows and Linux builds
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Godot and export templates
+        env:
+          GODOT_VERSION: 4.8-beta2
+          GODOT_EDITOR_SHA256: 1ed0dd2a1bb451d35b64c0ace553c0456dfff7a418790274ca4d2597057361bb
+          GODOT_TEMPLATES_SHA256: a00314a9b0df570dc51d446e216d705c828e2caf33be30590a8f6acc6afe412a
+        run: |
+          download_dir="$RUNNER_TEMP/godot"
+          mkdir -p "$download_dir"
+          cd "$download_dir"
+
+          download_url="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64"
+          templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl --fail --silent --show-error --location --retry 3 --output "$editor.zip" "$download_url/$editor.zip"
+          curl --fail --silent --show-error --location --retry 3 --output "$templates" "$download_url/$templates"
+          printf '%s  %s\n' "$GODOT_EDITOR_SHA256" "$editor.zip" "$GODOT_TEMPLATES_SHA256" "$templates" | sha256sum --check
+
+          unzip -q "$editor.zip"
+          mkdir -p bin
+          install -m 755 "$editor" bin/godot
+          echo "$download_dir/bin" >> "$GITHUB_PATH"
+
+          template_version=$(unzip -p "$templates" templates/version.txt)
+          template_dir="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/$template_version"
+          mkdir -p "$template_dir"
+          unzip -qj "$templates" 'templates/linux_*x86_64' 'templates/windows_*x86_64.exe' -d "$template_dir"
+
+      - name: Export and package the game
+        run: |
+          build_dir="$RUNNER_TEMP/game-build"
+          release_dir="$RUNNER_TEMP/release-zips"
+          mkdir -p "$build_dir/windows" "$build_dir/linux" "$release_dir"
+
+          godot --headless --path "$GITHUB_WORKSPACE" --import
+          godot --headless --path "$GITHUB_WORKSPACE" --export-release 'Windows Desktop' "$build_dir/windows/where_the_road_begins.exe"
+          godot --headless --path "$GITHUB_WORKSPACE" --export-release Linux "$build_dir/linux/where_the_road_begins"
+
+          test -s "$build_dir/windows/where_the_road_begins.exe"
+          test -s "$build_dir/linux/where_the_road_begins"
+          test -s "$build_dir/linux/where_the_road_begins.pck"
+          chmod +x "$build_dir/linux/where_the_road_begins"
+
+          (cd "$build_dir/windows" && zip -qr "$release_dir/$RELEASE_PREFIX-$GITHUB_REF_NAME-windows-x86_64.zip" .)
+          (cd "$build_dir/linux" && zip -qr "$release_dir/$RELEASE_PREFIX-$GITHUB_REF_NAME-linux-x86_64.zip" .)
+
+      - name: Upload both ZIPs for publishing
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-zips
+          path: ${{ runner.temp }}/release-zips/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the build ZIPs
+        uses: actions/download-artifact@v8
+        with:
+          name: release-zips
+          path: release-zips
+
+      - name: Create release with both builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          windows_zip="release-zips/$RELEASE_PREFIX-$GITHUB_REF_NAME-windows-x86_64.zip"
+          linux_zip="release-zips/$RELEASE_PREFIX-$GITHUB_REF_NAME-linux-x86_64.zip"
+          test -s "$windows_zip"
+          test -s "$linux_zip"
+
+          release_flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "$windows_zip" "$linux_zip" --verify-tag --generate-notes "${release_flags[@]}"
